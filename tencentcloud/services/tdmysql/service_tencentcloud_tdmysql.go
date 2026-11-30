@@ -169,3 +169,41 @@ func (me *TdmysqlService) DescribeTdmysqlDBSecurityGroupsById(ctx context.Contex
 	ret = response.Response
 	return
 }
+
+// DescribeFlowTypes queries the full list of TDSQL Boundless task flow
+// types. The SDK request carries no pagination fields, so a single retried
+// call returns the complete list. An empty result is a legitimate empty list.
+func (me *TdmysqlService) DescribeFlowTypes(ctx context.Context, request *tdmysqlv20211122.DescribeFlowTypesRequest) (flowTypes []*tdmysqlv20211122.FlowType, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	flowTypes = make([]*tdmysqlv20211122.FlowType, 0)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTdmysqlV20211122Client().DescribeFlowTypes(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("Describe tdmysql flow types failed, Response is nil."))
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		flowTypes = append(flowTypes, result.Response.FlowTypes...)
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	return
+}
