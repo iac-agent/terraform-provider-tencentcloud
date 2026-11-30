@@ -1,0 +1,3 @@
+```release-note: enhancement
+data-source/tdmysql: add tencentcloud_tdmysql_flow_types data source
+```
