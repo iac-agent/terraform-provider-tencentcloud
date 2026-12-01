@@ -975,6 +975,7 @@ func Provider() *schema.Provider {
 			"tencentcloud_teo_config_group_versions":                              teo.DataSourceTencentCloudTeoConfigGroupVersions(),
 			"tencentcloud_teo_config_group_version_detail":                        teo.DataSourceTencentCloudTeoConfigGroupVersionDetail(),
 			"tencentcloud_teo_deploy_config_version_history":                      teo.DataSourceTencentCloudTeoDeployConfigVersionHistory(),
+			"tencentcloud_teo_inference_service_deployment_records":               teo.DataSourceTencentCloudTeoInferenceServiceDeploymentRecords(),
 			"tencentcloud_teo_export_zone_config":                                 teo.DataSourceTencentCloudTeoExportZoneConfig(),
 			"tencentcloud_teo_ip_group_references":                                teo.DataSourceTencentCloudTeoIPGroupReferences(),
 			"tencentcloud_teo_ip_region":                                          teo.DataSourceTencentCloudTeoIPRegion(),

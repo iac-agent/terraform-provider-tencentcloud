@@ -3876,3 +3876,56 @@ func (me *TeoService) DescribeTeoAvailableOriginACLFamilyByFilter(ctx context.Co
 
 	return
 }
+
+func (me *TeoService) DescribeTeoInferenceServiceDeploymentRecordsByFilter(ctx context.Context, param map[string]interface{}) (ret *teov20220901.DescribeInferenceServiceDeploymentRecordsResponseParams, errRet error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = teov20220901.NewDescribeInferenceServiceDeploymentRecordsRequest()
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	if v, ok := param["ZoneId"]; ok {
+		request.ZoneId = v.(*string)
+	}
+	if v, ok := param["ServiceId"]; ok {
+		request.ServiceId = v.(*string)
+	}
+	if v, ok := param["SortBy"]; ok {
+		request.SortBy = v.(*string)
+	}
+	if v, ok := param["SortOrder"]; ok {
+		request.SortOrder = v.(*string)
+	}
+	if v, ok := param["Offset"]; ok {
+		request.Offset = v.(*int64)
+	}
+	if v, ok := param["Limit"]; ok {
+		request.Limit = v.(*int64)
+	}
+
+	ratelimit.Check(request.GetAction())
+
+	var response *teov20220901.DescribeInferenceServiceDeploymentRecordsResponse
+	err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		result, e := me.client.UseTeoV20220901Client().DescribeInferenceServiceDeploymentRecords(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+		request.SetContext(ctx)
+		response = result
+		ret = result.Response
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
