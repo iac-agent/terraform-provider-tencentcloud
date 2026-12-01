@@ -176,10 +176,7 @@ func (r *TeoFunction111101Resource) Create(ctx context.Context, req resource.Cre
 	}
 
 	request := teosdk.NewCreateFunctionRequest()
-	request.ZoneId = fwhelper.StringPointerFromValue(plan.ZoneId)
-	request.Name = fwhelper.StringPointerFromValue(plan.Name)
-	request.Content = fwhelper.StringPointerFromValue(plan.Content)
-	request.Remark = fwhelper.StringPointerFromValue(plan.Remark)
+	fillTeoFunction111101CreateRequest(request, &plan)
 
 	response, err := client.UseTeoClient().CreateFunctionWithContext(ctx, request)
 	if err != nil {
@@ -313,10 +310,7 @@ func (r *TeoFunction111101Resource) Update(ctx context.Context, req resource.Upd
 	request := teosdk.NewModifyFunctionRequest()
 	request.ZoneId = helper.String(state.ZoneId.ValueString())
 	request.FunctionId = helper.String(state.Id.ValueString())
-	request.Content = fwhelper.StringPointerFromValue(plan.Content)
-	if !plan.Remark.IsNull() && !plan.Remark.IsUnknown() {
-		request.Remark = fwhelper.StringPointerFromValue(plan.Remark)
-	}
+	fillTeoFunction111101UpdateRequest(request, &plan)
 
 	if _, err := client.UseTeoClient().ModifyFunctionWithContext(ctx, request); err != nil {
 		resp.Diagnostics.AddError(
@@ -413,6 +407,33 @@ func (r *TeoFunction111101Resource) client(diags *diag.Diagnostics) (*connectivi
 	return r.Client(), true
 }
 
+// fillTeoFunction111101CreateRequest copies the planned writable fields into
+// the CreateFunction request. The remark is null-guarded: a null, unknown or
+// empty-string remark must not be sent to the API so the cloud-side default
+// (empty description) stays consistent with the "omit the field" semantics of
+// the optional attribute.
+func fillTeoFunction111101CreateRequest(request *teosdk.CreateFunctionRequest, plan *TeoFunction111101ResourceModel) {
+	request.ZoneId = fwhelper.StringPointerFromValue(plan.ZoneId)
+	request.Name = fwhelper.StringPointerFromValue(plan.Name)
+	request.Content = fwhelper.StringPointerFromValue(plan.Content)
+	if !plan.Remark.IsNull() && !plan.Remark.IsUnknown() && plan.Remark.ValueString() != "" {
+		request.Remark = fwhelper.StringPointerFromValue(plan.Remark)
+	}
+}
+
+// fillTeoFunction111101UpdateRequest copies the planned writable fields into
+// the ModifyFunction request. Only content and remark are writable in place.
+// The remark is null-guarded: the ModifyFunction API keeps the existing remark
+// when the field is omitted, so a null, unknown or empty-string planned remark
+// is skipped instead of being sent as an empty value that would wipe the
+// remote description.
+func fillTeoFunction111101UpdateRequest(request *teosdk.ModifyFunctionRequest, plan *TeoFunction111101ResourceModel) {
+	request.Content = fwhelper.StringPointerFromValue(plan.Content)
+	if !plan.Remark.IsNull() && !plan.Remark.IsUnknown() && plan.Remark.ValueString() != "" {
+		request.Remark = fwhelper.StringPointerFromValue(plan.Remark)
+	}
+}
+
 // describeTeoFunction111101 reads one function by its exact id within a zone.
 // An empty result is reported as errTeoFunctionNotFound; API and transport
 // failures are returned verbatim.
@@ -455,6 +476,11 @@ func refreshTeoFunction111101Model(ctx context.Context, m *TeoFunction111101Reso
 	m.Name = fwhelper.StringValueOrPrev(fn.Name, m.Name)
 	m.Content = fwhelper.StringValueOrPrev(fn.Content, m.Content)
 	m.Remark = fwhelper.StringValueOrPrev(fn.Remark, m.Remark)
+	// An empty remark reported by the cloud is normalized to null so the
+	// state never holds a blank value for the optional attribute.
+	if m.Remark.ValueString() == "" {
+		m.Remark = types.StringNull()
+	}
 	m.Domain = types.StringPointerValue(fn.Domain)
 	m.CreateTime = types.StringPointerValue(fn.CreateTime)
 	m.UpdateTime = types.StringPointerValue(fn.UpdateTime)

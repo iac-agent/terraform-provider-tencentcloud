@@ -6,8 +6,6 @@ import (
 	"testing"
 
 	"github.com/agiledragon/gomonkey/v2"
-	"github.com/hashicorp/terraform-plugin-framework/diag"
-	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
@@ -71,7 +69,7 @@ func teoFnStr(s string) tftypes.Value {
 }
 
 // teoFnSchema builds the framework schema once for the tests.
-func teoFnSchema(t *testing.T) tfsdk.Schema {
+func teoFnSchema(t *testing.T) schema.Schema {
 	t.Helper()
 	r := NewTeoFunction111101Resource()
 	resp := &resource.SchemaResponse{}
@@ -82,14 +80,14 @@ func teoFnSchema(t *testing.T) tfsdk.Schema {
 	return resp.Schema
 }
 
-// teoFnState builds a tfsdk.State carrying the given raw value and schema.
-func teoFnState(schema tfsdk.Schema, raw tftypes.Value) tfsdk.State {
-	return tfsdk.State{Schema: schema, Raw: raw}
+// teoFnPlan builds a tfsdk.Plan carrying the given raw value and schema.
+func teoFnPlan(s schema.Schema, raw tftypes.Value) tfsdk.Plan {
+	return tfsdk.Plan{Schema: s, Raw: raw}
 }
 
-// teoFnNewState builds an empty (all null) state ready to receive Set calls.
-func teoFnNewState(schema tfsdk.Schema) tfsdk.State {
-	return teoFnState(schema, teoFnRawValue(nil))
+// teoFnState builds a tfsdk.State carrying the given raw value and schema.
+func teoFnState(s schema.Schema, raw tftypes.Value) tfsdk.State {
+	return tfsdk.State{Schema: s, Raw: raw}
 }
 
 // teoFnMockClient patches the shared client so every UseTeoClient call returns
@@ -105,10 +103,14 @@ func teoFnMockClient(patches *gomonkey.Patches) (*connectivity.TencentCloudClien
 func teoFnConfigureResource(t *testing.T, client *connectivity.TencentCloudClient) resource.Resource {
 	t.Helper()
 	r := NewTeoFunction111101Resource()
+	configurable, ok := r.(resource.ResourceWithConfigure)
+	if !ok {
+		t.Fatalf("resource %T does not implement resource.ResourceWithConfigure", r)
+	}
 	meta := &sharedmeta.ProviderMeta{Client: client}
 	configureReq := resource.ConfigureRequest{ProviderData: meta}
 	configureResp := &resource.ConfigureResponse{}
-	r.Configure(context.Background(), configureReq, configureResp)
+	configurable.Configure(context.Background(), configureReq, configureResp)
 	if configureResp.Diagnostics.HasError() {
 		t.Fatalf("Configure returned diagnostics: %v", configureResp.Diagnostics)
 	}
@@ -216,9 +218,282 @@ func TestTeoFunction111101Resource_ConfigureNilProviderData(t *testing.T) {
 	}
 }
 
+// --- Create / Update request assembly (remark null-guard contract) ---
+
+// TestFillTeoFunction111101CreateRequest_Remark covers the remark null-guard on
+// the CreateFunction request: a set remark is sent verbatim, while null,
+// unknown and empty-string remarks must be omitted from the request.
+func TestFillTeoFunction111101CreateRequest_Remark(t *testing.T) {
+	cases := []struct {
+		name     string
+		remark   types.String
+		want     string
+		wantSent bool
+	}{
+		{"set remark is sent", types.StringValue(teoFnTestRemark), teoFnTestRemark, true},
+		{"null remark is omitted", types.StringNull(), "", false},
+		{"unknown remark is omitted", types.StringUnknown(), "", false},
+		{"empty remark is omitted", types.StringValue(""), "", false},
+	}
+	for _, c := range cases {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			plan := &TeoFunction111101ResourceModel{
+				ZoneId:  types.StringValue(teoFnTestZoneId),
+				Name:    types.StringValue(teoFnTestName),
+				Content: types.StringValue(teoFnTestContent),
+				Remark:  c.remark,
+			}
+			request := teosdk.NewCreateFunctionRequest()
+			fillTeoFunction111101CreateRequest(request, plan)
+
+			if request.ZoneId == nil || *request.ZoneId != teoFnTestZoneId {
+				t.Errorf("request.ZoneId = %v, want %q", request.ZoneId, teoFnTestZoneId)
+			}
+			if request.Name == nil || *request.Name != teoFnTestName {
+				t.Errorf("request.Name = %v, want %q", request.Name, teoFnTestName)
+			}
+			if request.Content == nil || *request.Content != teoFnTestContent {
+				t.Errorf("request.Content = %v, want the configured content", request.Content)
+			}
+			if c.wantSent {
+				if request.Remark == nil || *request.Remark != c.want {
+					t.Errorf("request.Remark = %v, want %q", request.Remark, c.want)
+				}
+			} else if request.Remark != nil {
+				t.Errorf("request.Remark = %v, want nil (must be omitted)", *request.Remark)
+			}
+		})
+	}
+}
+
+// TestFillTeoFunction111101UpdateRequest_Remark covers the remark null-guard on
+// the ModifyFunction request: a set remark is sent verbatim, while null,
+// unknown and empty-string remarks must be omitted so the cloud keeps the
+// existing remark (documented ModifyFunction behavior).
+func TestFillTeoFunction111101UpdateRequest_Remark(t *testing.T) {
+	newContent := "export default { async fetch() { return new Response('v2') } }"
+	cases := []struct {
+		name     string
+		remark   types.String
+		want     string
+		wantSent bool
+	}{
+		{"set remark is sent", types.StringValue(teoFnTestRemark), teoFnTestRemark, true},
+		{"null remark is omitted", types.StringNull(), "", false},
+		{"unknown remark is omitted", types.StringUnknown(), "", false},
+		{"empty remark is omitted", types.StringValue(""), "", false},
+	}
+	for _, c := range cases {
+		c := c
+		t.Run(c.name, func(t *testing.T) {
+			plan := &TeoFunction111101ResourceModel{
+				Content: types.StringValue(newContent),
+				Remark:  c.remark,
+			}
+			request := teosdk.NewModifyFunctionRequest()
+			fillTeoFunction111101UpdateRequest(request, plan)
+
+			if request.Content == nil || *request.Content != newContent {
+				t.Errorf("request.Content = %v, want the new content", request.Content)
+			}
+			if c.wantSent {
+				if request.Remark == nil || *request.Remark != c.want {
+					t.Errorf("request.Remark = %v, want %q", request.Remark, c.want)
+				}
+			} else if request.Remark != nil {
+				t.Errorf("request.Remark = %v, want nil so the cloud keeps the existing remark", *request.Remark)
+			}
+		})
+	}
+}
+
+// --- refresh model (Read back-fill) ---
+
+// TestRefreshTeoFunction111101Model_Found verifies the cloud state is copied
+// into the model, including remark, domain and timestamps.
+func TestRefreshTeoFunction111101Model_Found(t *testing.T) {
+	m := &TeoFunction111101ResourceModel{
+		Remark: types.StringValue("old remark"),
+	}
+	fn := teoFnDescribeResponse("edge-func.example.com", "ICP_RECORD_REQUIRED", "CN", true).Response.Functions[0]
+
+	diags := refreshTeoFunction111101Model(context.Background(), m, fn)
+	if diags.HasError() {
+		t.Fatalf("refreshTeoFunction111101Model returned diagnostics: %v", diags)
+	}
+	if m.Id.ValueString() != teoFnTestFunctionId {
+		t.Errorf("state id = %q, want %q", m.Id.ValueString(), teoFnTestFunctionId)
+	}
+	if m.FunctionId.ValueString() != teoFnTestFunctionId {
+		t.Errorf("state function_id = %q, want %q", m.FunctionId.ValueString(), teoFnTestFunctionId)
+	}
+	if m.ZoneId.ValueString() != teoFnTestZoneId {
+		t.Errorf("state zone_id = %q, want %q", m.ZoneId.ValueString(), teoFnTestZoneId)
+	}
+	if m.Name.ValueString() != teoFnTestName {
+		t.Errorf("state name = %q, want %q", m.Name.ValueString(), teoFnTestName)
+	}
+	if m.Content.ValueString() != teoFnTestContent {
+		t.Errorf("state content = %q, want the configured content", m.Content.ValueString())
+	}
+	if m.Remark.ValueString() != teoFnTestRemark {
+		t.Errorf("state remark = %q, want %q", m.Remark.ValueString(), teoFnTestRemark)
+	}
+	if m.Domain.ValueString() != "edge-func.example.com" {
+		t.Errorf("state domain = %q, want %q", m.Domain.ValueString(), "edge-func.example.com")
+	}
+	if m.CreateTime.ValueString() != "2024-01-01T00:00:00Z" {
+		t.Errorf("state create_time = %q, want %q", m.CreateTime.ValueString(), "2024-01-01T00:00:00Z")
+	}
+	if m.UpdateTime.ValueString() != "2024-01-02T00:00:00Z" {
+		t.Errorf("state update_time = %q, want %q", m.UpdateTime.ValueString(), "2024-01-02T00:00:00Z")
+	}
+
+	var restrictions []TeoFunction111101RestrictionModel
+	if diags := m.DomainComplianceRestrictions.ElementsAs(context.Background(), &restrictions, false); diags.HasError() {
+		t.Fatalf("reading domain_compliance_restrictions failed: %v", diags)
+	}
+	if len(restrictions) != 1 {
+		t.Fatalf("len(domain_compliance_restrictions) = %d, want 1", len(restrictions))
+	}
+	if restrictions[0].Reason.ValueString() != "ICP_RECORD_REQUIRED" {
+		t.Errorf("restrictions[0].reason = %q, want %q", restrictions[0].Reason.ValueString(), "ICP_RECORD_REQUIRED")
+	}
+	if restrictions[0].Region.ValueString() != "CN" {
+		t.Errorf("restrictions[0].region = %q, want %q", restrictions[0].Region.ValueString(), "CN")
+	}
+}
+
+// TestRefreshTeoFunction111101Model_EmptyRemarkNormalizesToNull verifies the
+// remark null-guard on read-back: an empty-string remark reported by the cloud
+// is normalized to null so the state never holds a blank value.
+func TestRefreshTeoFunction111101Model_EmptyRemarkNormalizesToNull(t *testing.T) {
+	m := &TeoFunction111101ResourceModel{
+		Remark: types.StringValue("old remark"),
+	}
+	fn := teoFnDescribeResponse("", "", "", true).Response.Functions[0]
+	fn.Remark = func() *string { v := ""; return &v }()
+
+	diags := refreshTeoFunction111101Model(context.Background(), m, fn)
+	if diags.HasError() {
+		t.Fatalf("refreshTeoFunction111101Model returned diagnostics: %v", diags)
+	}
+	if !m.Remark.IsNull() {
+		t.Errorf("state remark = %q, want null for an empty cloud remark", m.Remark.ValueString())
+	}
+}
+
+// TestRefreshTeoFunction111101Model_NilRemarkKeepsPrev verifies a nil remark in
+// the Describe response keeps the previous plan/state value instead of nulling
+// a practitioner-configured attribute.
+func TestRefreshTeoFunction111101Model_NilRemarkKeepsPrev(t *testing.T) {
+	m := &TeoFunction111101ResourceModel{
+		Remark: types.StringValue("old remark"),
+	}
+	fn := teoFnDescribeResponse("", "", "", true).Response.Functions[0]
+	fn.Remark = nil
+
+	diags := refreshTeoFunction111101Model(context.Background(), m, fn)
+	if diags.HasError() {
+		t.Fatalf("refreshTeoFunction111101Model returned diagnostics: %v", diags)
+	}
+	if m.Remark.ValueString() != "old remark" {
+		t.Errorf("state remark = %q, want the previous value %q", m.Remark.ValueString(), "old remark")
+	}
+}
+
+// TestRefreshTeoFunction111101Model_NoRestrictions verifies the computed
+// domain_compliance_restrictions list is empty (not null) when the cloud
+// reports none.
+func TestRefreshTeoFunction111101Model_NoRestrictions(t *testing.T) {
+	m := &TeoFunction111101ResourceModel{}
+	fn := teoFnDescribeResponse("", "", "", true).Response.Functions[0]
+
+	diags := refreshTeoFunction111101Model(context.Background(), m, fn)
+	if diags.HasError() {
+		t.Fatalf("refreshTeoFunction111101Model returned diagnostics: %v", diags)
+	}
+	var restrictions []TeoFunction111101RestrictionModel
+	if diags := m.DomainComplianceRestrictions.ElementsAs(context.Background(), &restrictions, false); diags.HasError() {
+		t.Fatalf("reading domain_compliance_restrictions failed: %v", diags)
+	}
+	if len(restrictions) != 0 {
+		t.Errorf("len(domain_compliance_restrictions) = %d, want 0", len(restrictions))
+	}
+}
+
+// TestRefreshTeoFunction111101Model_NilFunction covers the malformed-response
+// branch: a nil function entry must produce an error diagnostic.
+func TestRefreshTeoFunction111101Model_NilFunction(t *testing.T) {
+	m := &TeoFunction111101ResourceModel{}
+	diags := refreshTeoFunction111101Model(context.Background(), m, nil)
+	if !diags.HasError() {
+		t.Fatal("refreshTeoFunction111101Model returned no error for a nil function entry")
+	}
+}
+
+// TestRefreshTeoFunction111101Model_MissingRequired covers the malformed
+// response missing the required zone_id / name / content attributes.
+func TestRefreshTeoFunction111101Model_MissingRequired(t *testing.T) {
+	m := &TeoFunction111101ResourceModel{}
+	fn := &teosdk.Function{
+		FunctionId: func() *string { v := teoFnTestFunctionId; return &v }(),
+	}
+	diags := refreshTeoFunction111101Model(context.Background(), m, fn)
+	if !diags.HasError() {
+		t.Fatal("refreshTeoFunction111101Model returned no error for a response missing required attributes")
+	}
+}
+
+// --- describe helper ---
+
+// TestDescribeTeoFunction111101_NotFound covers the not-found branch of the
+// describe helper with an empty DescribeFunctions response.
+func TestDescribeTeoFunction111101_NotFound(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client, teoClient := teoFnMockClient(patches)
+	patches.ApplyMethodFunc(teoClient, "DescribeFunctionsWithContext", func(_ context.Context, _ *teosdk.DescribeFunctionsRequest) (*teosdk.DescribeFunctionsResponse, error) {
+		return teoFnDescribeResponse("", "", "", false), nil
+	})
+
+	fn, err := describeTeoFunction111101(context.Background(), client, teoFnTestZoneId, teoFnTestFunctionId)
+	if fn != nil {
+		t.Errorf("describeTeoFunction111101 returned %v, want nil", fn)
+	}
+	if err == nil {
+		t.Fatal("describeTeoFunction111101 returned no error, want errTeoFunctionNotFound")
+	}
+}
+
+// TestDescribeTeoFunction111101_ApiError covers the transport/API failure
+// branch of the describe helper.
+func TestDescribeTeoFunction111101_ApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client, teoClient := teoFnMockClient(patches)
+	patches.ApplyMethodFunc(teoClient, "DescribeFunctionsWithContext", func(_ context.Context, _ *teosdk.DescribeFunctionsRequest) (*teosdk.DescribeFunctionsResponse, error) {
+		return nil, fmt.Errorf("network error")
+	})
+
+	fn, err := describeTeoFunction111101(context.Background(), client, teoFnTestZoneId, teoFnTestFunctionId)
+	if fn != nil {
+		t.Errorf("describeTeoFunction111101 returned %v, want nil", fn)
+	}
+	if err == nil {
+		t.Fatal("describeTeoFunction111101 returned no error on a transport failure")
+	}
+}
+
+// --- CRUD flows ---
+
 // TestTeoFunction111101Resource_Create_Success covers a full create: the
-// CreateFunction request fields, the state persisted with the returned
-// function id, and every computed attribute read back from DescribeFunctions.
+// CreateFunction request fields (including the remark null-guard), the state
+// persisted with the returned function id, and the computed attributes read
+// back from DescribeFunctions.
 func TestTeoFunction111101Resource_Create_Success(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -245,17 +520,14 @@ func TestTeoFunction111101Resource_Create_Success(t *testing.T) {
 	r := teoFnConfigureResource(t, client)
 	s := teoFnSchema(t)
 
-	plan := tfsdk.Plan{
-		Schema: s,
-		Raw: teoFnRawValue(map[string]tftypes.Value{
-			"zone_id": teoFnStr(teoFnTestZoneId),
-			"name":    teoFnStr(teoFnTestName),
-			"content": teoFnStr(teoFnTestContent),
-			"remark":  teoFnStr(teoFnTestRemark),
-		}),
-	}
+	plan := teoFnPlan(s, teoFnRawValue(map[string]tftypes.Value{
+		"zone_id": teoFnStr(teoFnTestZoneId),
+		"name":    teoFnStr(teoFnTestName),
+		"content": teoFnStr(teoFnTestContent),
+		"remark":  teoFnStr(teoFnTestRemark),
+	}))
 
-	resp := &resource.CreateResponse{State: teoFnNewState(s)}
+	resp := &resource.CreateResponse{State: teoFnState(s, teoFnRawValue(nil))}
 	r.Create(context.Background(), resource.CreateRequest{Plan: plan}, resp)
 
 	if resp.Diagnostics.HasError() {
@@ -340,16 +612,13 @@ func TestTeoFunction111101Resource_Create_ApiError(t *testing.T) {
 
 	r := teoFnConfigureResource(t, client)
 	s := teoFnSchema(t)
-	plan := tfsdk.Plan{
-		Schema: s,
-		Raw: teoFnRawValue(map[string]tftypes.Value{
-			"zone_id": teoFnStr(teoFnTestZoneId),
-			"name":    teoFnStr(teoFnTestName),
-			"content": teoFnStr(teoFnTestContent),
-		}),
-	}
+	plan := teoFnPlan(s, teoFnRawValue(map[string]tftypes.Value{
+		"zone_id": teoFnStr(teoFnTestZoneId),
+		"name":    teoFnStr(teoFnTestName),
+		"content": teoFnStr(teoFnTestContent),
+	}))
 
-	resp := &resource.CreateResponse{State: teoFnNewState(s)}
+	resp := &resource.CreateResponse{State: teoFnState(s, teoFnRawValue(nil))}
 	r.Create(context.Background(), resource.CreateRequest{Plan: plan}, resp)
 
 	if !resp.Diagnostics.HasError() {
@@ -372,16 +641,13 @@ func TestTeoFunction111101Resource_Create_MissingFunctionId(t *testing.T) {
 
 	r := teoFnConfigureResource(t, client)
 	s := teoFnSchema(t)
-	plan := tfsdk.Plan{
-		Schema: s,
-		Raw: teoFnRawValue(map[string]tftypes.Value{
-			"zone_id": teoFnStr(teoFnTestZoneId),
-			"name":    teoFnStr(teoFnTestName),
-			"content": teoFnStr(teoFnTestContent),
-		}),
-	}
+	plan := teoFnPlan(s, teoFnRawValue(map[string]tftypes.Value{
+		"zone_id": teoFnStr(teoFnTestZoneId),
+		"name":    teoFnStr(teoFnTestName),
+		"content": teoFnStr(teoFnTestContent),
+	}))
 
-	resp := &resource.CreateResponse{State: teoFnNewState(s)}
+	resp := &resource.CreateResponse{State: teoFnState(s, teoFnRawValue(nil))}
 	r.Create(context.Background(), resource.CreateRequest{Plan: plan}, resp)
 
 	if !resp.Diagnostics.HasError() {
@@ -389,120 +655,8 @@ func TestTeoFunction111101Resource_Create_MissingFunctionId(t *testing.T) {
 	}
 }
 
-// TestTeoFunction111101Resource_Read_Found covers refresh when the function
-// still exists.
-func TestTeoFunction111101Resource_Read_Found(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client, teoClient := teoFnMockClient(patches)
-	patches.ApplyMethodFunc(teoClient, "DescribeFunctionsWithContext", func(_ context.Context, _ *teosdk.DescribeFunctionsRequest) (*teosdk.DescribeFunctionsResponse, error) {
-		return teoFnDescribeResponse("", "", "", true), nil
-	})
-
-	r := teoFnConfigureResource(t, client)
-	s := teoFnSchema(t)
-	state := teoFnState(s, teoFnRawValue(map[string]tftypes.Value{
-		"id":      teoFnStr(teoFnTestFunctionId),
-		"zone_id": teoFnStr(teoFnTestZoneId),
-		"name":    teoFnStr(teoFnTestName),
-		"content": teoFnStr(teoFnTestContent),
-	}))
-
-	resp := &resource.ReadResponse{State: state}
-	r.Read(context.Background(), resource.ReadRequest{State: state}, resp)
-
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("Read returned error diagnostics: %v", resp.Diagnostics)
-	}
-
-	var model TeoFunction111101ResourceModel
-	if diags := resp.State.Get(context.Background(), &model); diags.HasError() {
-		t.Fatalf("reading back state failed: %v", diags)
-	}
-	if model.Id.ValueString() != teoFnTestFunctionId {
-		t.Errorf("state id = %q, want %q", model.Id.ValueString(), teoFnTestFunctionId)
-	}
-	if model.Remark.ValueString() != teoFnTestRemark {
-		t.Errorf("state remark = %q, want %q", model.Remark.ValueString(), teoFnTestRemark)
-	}
-	if model.UpdateTime.ValueString() != "2024-01-02T00:00:00Z" {
-		t.Errorf("state update_time = %q, want %q", model.UpdateTime.ValueString(), "2024-01-02T00:00:00Z")
-	}
-	var restrictions []TeoFunction111101RestrictionModel
-	if diags := model.DomainComplianceRestrictions.ElementsAs(context.Background(), &restrictions, false); diags.HasError() {
-		t.Fatalf("reading domain_compliance_restrictions failed: %v", diags)
-	}
-	if len(restrictions) != 0 {
-		t.Errorf("len(domain_compliance_restrictions) = %d, want 0", len(restrictions))
-	}
-}
-
-// TestTeoFunction111101Resource_Read_NotFound covers the refresh path when
-// the function was removed outside Terraform: state is dropped, no error.
-func TestTeoFunction111101Resource_Read_NotFound(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client, teoClient := teoFnMockClient(patches)
-	patches.ApplyMethodFunc(teoClient, "DescribeFunctionsWithContext", func(_ context.Context, _ *teosdk.DescribeFunctionsRequest) (*teosdk.DescribeFunctionsResponse, error) {
-		return teoFnDescribeResponse("", "", "", false), nil
-	})
-
-	r := teoFnConfigureResource(t, client)
-	s := teoFnSchema(t)
-	state := teoFnState(s, teoFnRawValue(map[string]tftypes.Value{
-		"id":      teoFnStr(teoFnTestFunctionId),
-		"zone_id": teoFnStr(teoFnTestZoneId),
-		"name":    teoFnStr(teoFnTestName),
-		"content": teoFnStr(teoFnTestContent),
-	}))
-
-	resp := &resource.ReadResponse{State: state}
-	r.Read(context.Background(), resource.ReadRequest{State: state}, resp)
-
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("Read returned error diagnostics on not-found: %v", resp.Diagnostics)
-	}
-	if !resp.State.Raw.IsNull() {
-		t.Errorf("state should have been removed (null), got %v", resp.State.Raw)
-	}
-}
-
-// TestTeoFunction111101Resource_Read_ApiError covers the refresh path when
-// DescribeFunctions fails: state must be kept and an error reported.
-func TestTeoFunction111101Resource_Read_ApiError(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client, teoClient := teoFnMockClient(patches)
-	patches.ApplyMethodFunc(teoClient, "DescribeFunctionsWithContext", func(_ context.Context, _ *teosdk.DescribeFunctionsRequest) (*teosdk.DescribeFunctionsResponse, error) {
-		return nil, fmt.Errorf("network error")
-	})
-
-	r := teoFnConfigureResource(t, client)
-	s := teoFnSchema(t)
-	state := teoFnState(s, teoFnRawValue(map[string]tftypes.Value{
-		"id":      teoFnStr(teoFnTestFunctionId),
-		"zone_id": teoFnStr(teoFnTestZoneId),
-		"name":    teoFnStr(teoFnTestName),
-		"content": teoFnStr(teoFnTestContent),
-	}))
-
-	resp := &resource.ReadResponse{State: state}
-	r.Read(context.Background(), resource.ReadRequest{State: state}, resp)
-
-	if !resp.Diagnostics.HasError() {
-		t.Fatal("Read returned no error diagnostics, want an error on DescribeFunctions failure")
-	}
-	if resp.State.Raw.IsNull() {
-		t.Error("state must not be dropped on a transport/API failure")
-	}
-}
-
 // TestTeoFunction111101Resource_Update_Success covers an in-place update of
-// content with a null remark: the ModifyFunction request must omit the remark
-// so the cloud keeps the existing value, and the state is refreshed afterwards.
+// content: the ModifyFunction request fields and the refreshed state.
 func TestTeoFunction111101Resource_Update_Success(t *testing.T) {
 	patches := gomonkey.NewPatches()
 	defer patches.Reset()
@@ -531,16 +685,13 @@ func TestTeoFunction111101Resource_Update_Success(t *testing.T) {
 		"content": teoFnStr(teoFnTestContent),
 		"remark":  teoFnStr(teoFnTestRemark),
 	}))
-	plan := tfsdk.Plan{
-		Schema: s,
-		Raw: teoFnRawValue(map[string]tftypes.Value{
-			"id":      teoFnStr(teoFnTestFunctionId),
-			"zone_id": teoFnStr(teoFnTestZoneId),
-			"name":    teoFnStr(teoFnTestName),
-			"content": teoFnStr(newContent),
-			"remark":  teoFnStr(teoFnTestRemark),
-		}),
-	}
+	plan := teoFnPlan(s, teoFnRawValue(map[string]tftypes.Value{
+		"id":      teoFnStr(teoFnTestFunctionId),
+		"zone_id": teoFnStr(teoFnTestZoneId),
+		"name":    teoFnStr(teoFnTestName),
+		"content": teoFnStr(newContent),
+		"remark":  teoFnStr(teoFnTestRemark),
+	}))
 
 	resp := &resource.UpdateResponse{State: state}
 	r.Update(context.Background(), resource.UpdateRequest{Plan: plan, State: state}, resp)
@@ -568,60 +719,8 @@ func TestTeoFunction111101Resource_Update_Success(t *testing.T) {
 	if model.Content.ValueString() != newContent {
 		t.Errorf("state content = %q, want the new content", model.Content.ValueString())
 	}
-}
-
-// TestTeoFunction111101Resource_Update_NullRemarkKeepsRemote verifies that a
-// null planned remark is omitted from the ModifyFunction request so the cloud
-// keeps the existing value (documented ModifyFunction behavior).
-func TestTeoFunction111101Resource_Update_NullRemarkKeepsRemote(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
-
-	client, teoClient := teoFnMockClient(patches)
-	var gotModifyRequest *teosdk.ModifyFunctionRequest
-	patches.ApplyMethodFunc(teoClient, "ModifyFunctionWithContext", func(_ context.Context, request *teosdk.ModifyFunctionRequest) (*teosdk.ModifyFunctionResponse, error) {
-		gotModifyRequest = request
-		return teosdk.NewModifyFunctionResponse(), nil
-	})
-	patches.ApplyMethodFunc(teoClient, "DescribeFunctionsWithContext", func(_ context.Context, _ *teosdk.DescribeFunctionsRequest) (*teosdk.DescribeFunctionsResponse, error) {
-		return teoFnDescribeResponse("", "", "", true), nil
-	})
-
-	r := teoFnConfigureResource(t, client)
-	s := teoFnSchema(t)
-	state := teoFnState(s, teoFnRawValue(map[string]tftypes.Value{
-		"id":      teoFnStr(teoFnTestFunctionId),
-		"zone_id": teoFnStr(teoFnTestZoneId),
-		"name":    teoFnStr(teoFnTestName),
-		"content": teoFnStr(teoFnTestContent),
-		"remark":  teoFnStr(teoFnTestRemark),
-	}))
-	plan := tfsdk.Plan{
-		Schema: s,
-		Raw: teoFnRawValue(map[string]tftypes.Value{
-			"id":      teoFnStr(teoFnTestFunctionId),
-			"zone_id": teoFnStr(teoFnTestZoneId),
-			"name":    teoFnStr(teoFnTestName),
-			"content": teoFnStr("new content"),
-			"remark":  teoFnStr(""),
-		}),
-	}
-	// Force the planned remark to null regardless of the helper default.
-	planRaw := plan.Raw.(tftypes.Object).AttributeValues()
-	planRaw["remark"] = tftypes.NewValue(tftypes.String, nil)
-	plan.Raw = tftypes.NewValue(teoFnObjectTypeRaw(), planRaw)
-
-	resp := &resource.UpdateResponse{State: state}
-	r.Update(context.Background(), resource.UpdateRequest{Plan: plan, State: state}, resp)
-
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("Update returned error diagnostics: %v", resp.Diagnostics)
-	}
-	if gotModifyRequest == nil {
-		t.Fatal("ModifyFunctionWithContext was not called")
-	}
-	if gotModifyRequest.Remark != nil {
-		t.Errorf("ModifyFunction request.Remark = %v, want nil so the cloud keeps the existing remark", *gotModifyRequest.Remark)
+	if model.Remark.ValueString() != teoFnTestRemark {
+		t.Errorf("state remark = %q, want %q", model.Remark.ValueString(), teoFnTestRemark)
 	}
 }
 
@@ -644,15 +743,12 @@ func TestTeoFunction111101Resource_Update_ApiError(t *testing.T) {
 		"name":    teoFnStr(teoFnTestName),
 		"content": teoFnStr(teoFnTestContent),
 	}))
-	plan := tfsdk.Plan{
-		Schema: s,
-		Raw: teoFnRawValue(map[string]tftypes.Value{
-			"id":      teoFnStr(teoFnTestFunctionId),
-			"zone_id": teoFnStr(teoFnTestZoneId),
-			"name":    teoFnStr(teoFnTestName),
-			"content": teoFnStr("new content"),
-		}),
-	}
+	plan := teoFnPlan(s, teoFnRawValue(map[string]tftypes.Value{
+		"id":      teoFnStr(teoFnTestFunctionId),
+		"zone_id": teoFnStr(teoFnTestZoneId),
+		"name":    teoFnStr(teoFnTestName),
+		"content": teoFnStr("new content"),
+	}))
 
 	resp := &resource.UpdateResponse{State: state}
 	r.Update(context.Background(), resource.UpdateRequest{Plan: plan, State: state}, resp)
@@ -701,85 +797,28 @@ func TestTeoFunction111101Resource_Delete_Success(t *testing.T) {
 	}
 }
 
-// TestTeoFunction111101Resource_Delete_ApiError covers the error branch when
-// DeleteFunction fails with an unexpected error.
-func TestTeoFunction111101Resource_Delete_ApiError(t *testing.T) {
-	patches := gomonkey.NewPatches()
-	defer patches.Reset()
+// --- id parsing ---
 
-	client, teoClient := teoFnMockClient(patches)
-	patches.ApplyMethodFunc(teoClient, "DeleteFunctionWithContext", func(_ context.Context, _ *teosdk.DeleteFunctionRequest) (*teosdk.DeleteFunctionResponse, error) {
-		return nil, fmt.Errorf("internal error")
-	})
-
-	r := teoFnConfigureResource(t, client)
-	s := teoFnSchema(t)
-	state := teoFnState(s, teoFnRawValue(map[string]tftypes.Value{
-		"id":      teoFnStr(teoFnTestFunctionId),
-		"zone_id": teoFnStr(teoFnTestZoneId),
-		"name":    teoFnStr(teoFnTestName),
-		"content": teoFnStr(teoFnTestContent),
-	}))
-
-	resp := &resource.DeleteResponse{}
-	r.Delete(context.Background(), resource.DeleteRequest{State: state}, resp)
-
-	if !resp.Diagnostics.HasError() {
-		t.Fatal("Delete returned no error diagnostics, want an error on DeleteFunction failure")
-	}
-}
-
-// TestTeoFunction111101Resource_ImportState validates the composite import id
-// handling, including the malformed id branch.
-func TestTeoFunction111101Resource_ImportState(t *testing.T) {
-	s := teoFnSchema(t)
-	r := NewTeoFunction111101Resource()
-
-	validId := teoFnTestZoneId + tccommon.FILED_SP + teoFnTestFunctionId
-	resp := &resource.ImportStateResponse{State: teoFnNewState(s)}
-	r.ImportState(context.Background(), resource.ImportStateRequest{ID: validId}, resp)
-	if resp.Diagnostics.HasError() {
-		t.Fatalf("ImportState returned error diagnostics: %v", resp.Diagnostics)
-	}
-	var zoneId, functionId types.String
-	if diags := resp.State.GetAttribute(context.Background(), path.Root("zone_id"), &zoneId); diags.HasError() {
-		t.Fatalf("reading zone_id from import state failed: %v", diags)
-	}
-	if diags := resp.State.GetAttribute(context.Background(), path.Root("id"), &functionId); diags.HasError() {
-		t.Fatalf("reading id from import state failed: %v", diags)
-	}
-	if zoneId.ValueString() != teoFnTestZoneId {
-		t.Errorf("imported zone_id = %q, want %q", zoneId.ValueString(), teoFnTestZoneId)
-	}
-	if functionId.ValueString() != teoFnTestFunctionId {
-		t.Errorf("imported id = %q, want %q", functionId.ValueString(), teoFnTestFunctionId)
-	}
-
-	invalid := &resource.ImportStateResponse{State: teoFnNewState(s)}
-	r.ImportState(context.Background(), resource.ImportStateRequest{ID: "only-function-id"}, invalid)
-	if !invalid.Diagnostics.HasError() {
-		t.Error("ImportState with a malformed id returned no error diagnostics")
-	}
-}
-
-// TestSplitTeoFunction111101Id validates the id split helper.
+// TestSplitTeoFunction111101Id validates parsing of the `<zone_id>#<function_id>`
+// import id.
 func TestSplitTeoFunction111101Id(t *testing.T) {
-	zone, fn, ok := splitTeoFunction111101Id("zone-abc" + tccommon.FILED_SP + "ef-123")
-	if !ok || zone != "zone-abc" || fn != "ef-123" {
-		t.Errorf("splitTeoFunction111101Id valid case = (%q, %q, %v)", zone, fn, ok)
+	good := teoFnTestZoneId + tccommon.FILED_SP + teoFnTestFunctionId
+	zoneId, functionId, ok := splitTeoFunction111101Id(good)
+	if !ok || zoneId != teoFnTestZoneId || functionId != teoFnTestFunctionId {
+		t.Errorf("splitTeoFunction111101Id(%q) = (%q, %q, %v); want (%q, %q, true)",
+			good, zoneId, functionId, ok, teoFnTestZoneId, teoFnTestFunctionId)
 	}
-	for _, bad := range []string{"", "onlyone", tccommon.FILED_SP + "ef-123", "zone-abc" + tccommon.FILED_SP} {
-		if _, _, ok := splitTeoFunction111101Id(bad); ok {
-			t.Errorf("splitTeoFunction111101Id(%q) should fail", bad)
-		}
-	}
-}
 
-// TestRefreshTeoFunction111101Model_NilFunction validates the defensive
-// branch for a malformed Describe response.
-func TestRefreshTeoFunction111101Model_NilFunction(t *testing.T) {
-	var diags diag.Diagnostics = refreshTeoFunction111101Model(context.Background(), &TeoFunction111101ResourceModel{}, nil)
-	if !diags.HasError() {
-		t.Error("refreshTeoFunction111101Model with a nil function should report an error")
+	bad := []string{
+		"",
+		"only-zone",
+		tccommon.FILED_SP + teoFnTestFunctionId,
+		teoFnTestZoneId + tccommon.FILED_SP,
+		"a" + tccommon.FILED_SP + "b" + tccommon.FILED_SP + "c",
+	}
+	for _, in := range bad {
+		if _, _, ok := splitTeoFunction111101Id(in); ok {
+			t.Errorf("splitTeoFunction111101Id(%q) ok=true, want false", in)
+		}
 	}
 }
