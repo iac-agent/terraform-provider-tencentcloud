@@ -1,0 +1,3 @@
+```release-note:bug
+resource/tencentcloud_teo_function_1111_01: apply custom logic - null-guard the remark field so null/empty remarks are omitted from CreateFunction/ModifyFunction requests and an empty remark read back from the cloud is normalized to null.
+```
