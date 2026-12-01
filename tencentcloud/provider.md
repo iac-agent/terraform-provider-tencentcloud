@@ -2074,6 +2074,9 @@ TDSQL Boundless(tdmysql)
 Resource
 tencentcloud_tdmysql_db_instance
 
+Data Source
+tencentcloud_tdmysql_flow_types
+
 TencentDB for DBbrain(dbbrain)
 Data Source
 tencentcloud_dbbrain_sql_filters
