@@ -1,3 +1,0 @@
-```release-note
-apply custom logic on tencentcloud_teo_bind_security_template
-```
