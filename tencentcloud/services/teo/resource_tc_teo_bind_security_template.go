@@ -45,7 +45,7 @@ func ResourceTencentCloudTeoBindSecurityTemplate() *schema.Resource {
 				Type:        schema.TypeString,
 				Required:    true,
 				ForceNew:    true,
-				Description: "Specifies the ID of the policy template or the site global policy to be bound or unbound.\n<li>To bind to a policy template, or unbind from it, specify the policy template ID.</li>\n<li>To bind to the site global policy, or unbind from it, use the `@ZoneLevel@domain` parameter value.</li>\nNote: After unbinding, the domain name will use an independent policy and the rule quota will be calculated separately. Please make sure the plan rule quota is sufficient before unbinding.",
+				Description: "Specifies the ID of the policy template or the site global policy to be bound or unbound. Valid values:\n<li>To bind to a policy template, or unbind from it, specify the policy template ID.</li>\n<li>To bind to the site global policy, or unbind from it, use the `@ZoneLevel@domain` parameter value.</li>\nNote: After unbinding, the domain name will use an independent policy and the rule quota will be calculated separately. Please make sure the plan rule quota is sufficient before unbinding.",
 			},
 
 			"operate": {
