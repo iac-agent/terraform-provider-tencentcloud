@@ -132,7 +132,7 @@ resource "tencentcloud_teo_zone_setting" "zone_setting" {
 
 The following arguments are supported:
 
-* `zone_id` - (Required, String, ForceNew) Site ID.
+* `zone_id` - (Required, String, ForceNew) Site ID.111.
 * `cache_key` - (Optional, List) Node cache key configuration.
 * `cache_prefresh` - (Optional, List) Cache pre-refresh configuration.
 * `cache` - (Optional, List) Cache expiration time configuration.
