@@ -3876,3 +3876,168 @@ func (me *TeoService) DescribeTeoAvailableOriginACLFamilyByFilter(ctx context.Co
 
 	return
 }
+
+// CreateTeoFunction creates an edge function and returns the new function id.
+func (me *TeoService) CreateTeoFunction(ctx context.Context, request *teov20220901.CreateFunctionRequest) (functionId string, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.CreateFunctionResponse
+	)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	err := resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseTeoV20220901Client().CreateFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create teo function failed, response is nil"))
+		}
+
+		response = result
+		return nil
+	})
+	if err != nil {
+		errRet = err
+		return
+	}
+
+	if response.Response.FunctionId == nil {
+		errRet = fmt.Errorf("api %s returns empty function id", request.GetAction())
+		return
+	}
+
+	functionId = *response.Response.FunctionId
+	return
+}
+
+// DescribeTeoFunctions returns the full function list matching the request.
+// The request carries pagination fields, so the method pages through the whole
+// result set itself.
+func (me *TeoService) DescribeTeoFunctions(ctx context.Context, request *teov20220901.DescribeFunctionsRequest) (functions []*teov20220901.Function, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeFunctionsResponse
+		offset   = int64(0)
+		limit    = int64(200)
+	)
+
+	functions = make([]*teov20220901.Function, 0)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+
+			result, e := me.client.UseTeoV20220901Client().DescribeFunctions(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe teo functions failed, response is nil"))
+			}
+
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+
+		if len(response.Response.Functions) < 1 {
+			break
+		}
+
+		functions = append(functions, response.Response.Functions...)
+
+		if len(response.Response.Functions) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyTeoFunction modifies the content or the remark of an edge function.
+func (me *TeoService) ModifyTeoFunction(ctx context.Context, request *teov20220901.ModifyFunctionRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseTeoV20220901Client().ModifyFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify teo function failed, response is nil"))
+		}
+
+		return nil
+	})
+
+	return
+}
+
+// DeleteTeoFunction deletes an edge function.
+func (me *TeoService) DeleteTeoFunction(ctx context.Context, request *teov20220901.DeleteFunctionRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+
+		result, e := me.client.UseTeoV20220901Client().DeleteFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete teo function failed, response is nil"))
+		}
+
+		return nil
+	})
+
+	return
+}
