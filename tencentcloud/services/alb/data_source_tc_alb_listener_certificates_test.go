@@ -104,8 +104,11 @@ func TestAlbListenerCertificates_MetadataAndSchema(t *testing.T) {
 	assert.True(t, attrs["load_balancer_id"].(schema.StringAttribute).Required)
 	assert.True(t, attrs["certificates"].(schema.ListNestedAttribute).Computed)
 
+	// max_results / next_token / total_count are cloud API pagination details.
+	// The data source must not expose them and must fetch every page internally.
 	assert.NotContains(t, attrs, "limit")
 	assert.NotContains(t, attrs, "offset")
+	assert.NotContains(t, attrs, "max_results")
 	assert.NotContains(t, attrs, "next_token")
 	assert.NotContains(t, attrs, "total_count")
 }
