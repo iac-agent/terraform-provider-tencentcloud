@@ -88,9 +88,6 @@ func (r *TeoFunctionResource) Schema(_ context.Context, _ resource.SchemaRequest
 			"remark": schema.StringAttribute{
 				Optional:    true,
 				Description: "Function description, with a maximum of 60 characters.",
-				PlanModifiers: []planmodifier.String{
-					stringplanmodifier.UseStateForUnknown(),
-				},
 			},
 		},
 	}
@@ -240,6 +237,22 @@ func (r *TeoFunctionResource) Update(ctx context.Context, req resource.UpdateReq
 	// bookkeeping must not produce a no-change request), the read-back below
 	// runs either way.
 	if !plan.Content.Equal(state.Content) || !plan.Remark.Equal(state.Remark) {
+		// ModifyFunction documents that an omitted value keeps the previous
+		// configuration, so removing `remark` from the configuration cannot be
+		// expressed through this API. Reject it loudly instead of silently
+		// keeping a stale value (which would also fail the post-apply
+		// consistency check).
+		if plan.Remark.IsNull() && !state.Remark.IsNull() {
+			resp.Diagnostics.AddError(
+				"Clear semantics of remark is not supported",
+				"ModifyFunction keeps the previous value when `remark` is omitted, so removing `remark` "+
+					"from the configuration cannot be applied. Keep the attribute in the configuration or "+
+					"set it to an empty string instead.",
+			)
+
+			return
+		}
+
 		modifyFunctionRequest := teov20220901.NewModifyFunctionRequest()
 		modifyFunctionRequest.ZoneId = fwHelper.String(zoneId)
 		modifyFunctionRequest.FunctionId = fwHelper.String(functionId)

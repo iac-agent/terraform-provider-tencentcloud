@@ -480,6 +480,41 @@ func TestTeoFunction1203UpdateApiError(t *testing.T) {
 	}
 }
 
+// TestTeoFunction1203UpdateRejectsRemarkClear verifies that removing `remark`
+// from the configuration is rejected: ModifyFunction treats an omitted value as
+// "keep the previous one", so the clear cannot be applied.
+func TestTeoFunction1203UpdateRejectsRemarkClear(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newTeoFunction1203TestContext(t)
+	teoClient := teoFunction1203PatchClient(patches, ctx.client)
+
+	modifyCalls := 0
+	patches.ApplyMethodFunc(teoClient, "ModifyFunction", func(req *teov20220901.ModifyFunctionRequest) (*teov20220901.ModifyFunctionResponse, error) {
+		modifyCalls++
+
+		return nil, fmt.Errorf("the modify API must not be called")
+	})
+
+	plannedModel := teoFunction1203TestModel()
+	plannedModel.Remark = types.StringNull()
+
+	var updateResp resource.UpdateResponse
+	updateResp.State = ctx.state(t, teoFunction1203TestModel())
+	ctx.resource.Update(context.Background(),
+		resource.UpdateRequest{
+			Plan:  ctx.plan(t, plannedModel),
+			State: ctx.state(t, teoFunction1203TestModel()),
+		}, &updateResp)
+	if !updateResp.Diagnostics.HasError() {
+		t.Fatal("Update should fail when `remark` is removed from the configuration")
+	}
+	if modifyCalls != 0 {
+		t.Errorf("ModifyFunction was called %d time(s) for an unapplicable clear", modifyCalls)
+	}
+}
+
 // TestTeoFunction1203DeleteSuccess verifies Delete sends the tracked zone id
 // and function id.
 func TestTeoFunction1203DeleteSuccess(t *testing.T) {
