@@ -385,6 +385,25 @@ def check_sibling_md():
     return len(problems)
 
 
+def check_md_hcl_gate():
+    """Example Usage HCL must use the form each schema type REQUIRES (attribute
+    `= {` / `= [` vs block `name {`; conventions section 6). Runs the checker's
+    own mutation self-test, then every framework resource that has a sibling md,
+    and finally the HCL examples inside the templates / skill docs themselves."""
+    import check_md_hcl
+
+    check_md_hcl.selftest()
+    problems = []
+    pairs = check_md_hcl.framework_pairs()
+    for gof, md in pairs:
+        problems += check_md_hcl.check_pair(gof, md)
+    problems += check_md_hcl.check_doc_examples()
+    print(f"--- md HCL form vs schema type ({len(pairs)} framework md + doc examples): {len(problems)} problem(s)")
+    for line in problems:
+        print("   ", line)
+    return len(problems)
+
+
 def check_validator():
     """The codegen-input validator must accept the real inputs and reject every
     illegal mutation (its own self-test)."""
@@ -466,11 +485,12 @@ def main():
         build_units()
         pkg = "./tencentcloud/framework/zz_tmplcheck/..."
         # -gcflags=-e lifts the 10-error-per-package cap: ALL errors at once.
-        failed += run(["go", "vet", pkg], "go vet (every template package, incl. test templates)") != 0
+        failed += run(["go", "vet", "-gcflags=-e", pkg], "go vet (every template package, incl. test templates)") != 0
         failed += check_symbols() != 0
         failed += check_gofmt() != 0
         failed += check_sibling_md() != 0
         failed += check_validator() != 0
+        failed += check_md_hcl_gate() != 0
         failed += check_helper_docs() != 0
         # Runs the two TEST templates (gomonkey needs -l: no inlining) AND the
         # behavioural probes — what the compiler cannot prove: nil safety,

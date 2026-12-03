@@ -55,8 +55,12 @@ Resource
 tencentcloud_project
 
 Agent Sandbox(ags)
+Data Source
+tencentcloud_ags_sandbox_instances
+
 Resource
 tencentcloud_ags_sandbox_tool
+tencentcloud_ags_sandbox_instance
 
 Application Load Balancer(alb)
 Data Source
@@ -455,6 +459,8 @@ tencentcloud_cos_buckets
 tencentcloud_cos_batchs
 tencentcloud_cos_bucket_inventorys
 tencentcloud_cos_bucket_multipart_uploads
+tencentcloud_cos_vector_buckets
+tencentcloud_cos_vector_indexes
 
 Resource
 tencentcloud_cos_bucket
@@ -470,6 +476,9 @@ tencentcloud_cos_object_copy_operation
 tencentcloud_cos_object_restore_operation
 tencentcloud_cos_bucket_generate_inventory_immediately_operation
 tencentcloud_cos_object_download_operation
+tencentcloud_cos_vector_bucket
+tencentcloud_cos_vector_bucket_policy
+tencentcloud_cos_vector_index
 
 Cloud Virtual Machine(CVM)
 Data Source
@@ -2075,8 +2084,17 @@ tencentcloud_tdcpg_cluster
 tencentcloud_tdcpg_instance
 
 TDSQL Boundless(tdmysql)
+Data Source
+tencentcloud_tdmysql_sale_info
+tencentcloud_tdmysql_db_engines
+tencentcloud_tdmysql_specs
+
 Resource
 tencentcloud_tdmysql_db_instance
+tencentcloud_tdmysql_dbs_backup
+tencentcloud_tdmysql_dbs_backup_policy_config
+tencentcloud_tdmysql_user
+tencentcloud_tdmysql_user_privilege_config
 
 TencentDB for DBbrain(dbbrain)
 Data Source
@@ -2750,6 +2768,9 @@ tencentcloud_cdwpg_restart_instance
 tencentcloud_cdwpg_userhba
 
 CSIP
+Data Source
+tencentcloud_csip_check_view_risks
+
 Resource
 tencentcloud_csip_risk_center
 

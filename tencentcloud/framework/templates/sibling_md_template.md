@@ -25,7 +25,25 @@ Example Usage
        timeouts {
          create = "15m"
        }
--->
+
+     HCL syntax is decided by the schema type of EACH field (conventions
+     section 6), at every nesting depth:
+       SingleNestedAttribute / ObjectAttribute -> attr = { k = v }
+       List/SetNestedAttribute                 -> attr = [{ k = v }]
+       MapNestedAttribute                      -> attr = { key = { k = v } }
+       MapAttribute                            -> attr = { k = "v" }
+       List/SetAttribute                       -> attr = ["a", "b"]
+       Single/List/SetNestedBlock, `Blocks:`   -> name { ... }  (incl. timeouts)
+     Rule of thumb: a type named *Attribute ALWAYS has `=`; a type named *Block
+     NEVER has `=`. Real regression: encryption_configuration is a
+     SingleNestedAttribute, so `encryption_configuration = { sse_type = "AES256" }`,
+     never `encryption_configuration { ... }`. Enforced by check_md_hcl.py.
+
+     TEMPLATE: HARD RULE — align the generated file line-by-line with THIS
+     template (conventions section 6): a blank line after EVERY heading
+     ("Example Usage", "Import") and before each code fence; the Example
+     Usage fence is ```hcl, the terraform import fence is a BARE ``` (CLI
+     command, not HCL). -->
 
 ```hcl
 resource "tencentcloud_demo_widget" "example" {
