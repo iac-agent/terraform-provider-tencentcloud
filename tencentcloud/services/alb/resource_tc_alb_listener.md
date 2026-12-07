@@ -9,16 +9,20 @@ resource "tencentcloud_alb_listener" "example" {
   listener_protocol = "HTTP"
   listener_name     = "tf-test-listener"
 
-  default_actions {
-    type = "ForwardGroup"
+  default_actions = [
+    {
+      type = "ForwardGroup"
 
-    target_group_config {
-      target_groups {
-        target_group_id = "lbtg-abcdefgh"
-        weight          = 10
+      target_group_config = {
+        target_groups = [
+          {
+            target_group_id = "lbtg-abcdefgh"
+            weight          = 10
+          }
+        ]
       }
     }
-  }
+  ]
 }
 ```
 
