@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/setplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
@@ -322,6 +323,9 @@ func (r *AlbListenerResource) Schema(_ context.Context, _ resource.SchemaRequest
 					"for the next request.",
 				PlanModifiers: []planmodifier.Int64{
 					int64planmodifier.UseStateForUnknown(),
+				},
+				Validators: []validator.Int64{
+					albListenerIdleTimeoutRangeValidator{},
 				},
 			},
 			"request_timeout": schema.Int64Attribute{
@@ -1062,4 +1066,43 @@ func expandAlbListenerTags(ctx context.Context, set types.Set, diags *diag.Diagn
 	}
 
 	return out
+}
+
+// albListenerIdleTimeoutMin and albListenerIdleTimeoutMax are the value range
+// documented by CreateListener / ModifyListenerAttributes for IdleTimeout.
+const (
+	albListenerIdleTimeoutMin = 1
+	albListenerIdleTimeoutMax = 600
+)
+
+// albListenerIdleTimeoutRangeValidator validates that idle_timeout stays inside
+// the range accepted by the cloud API, so an out-of-range value fails during
+// plan/validate instead of at apply time. A null value is valid (the cloud
+// applies its default); an unknown value (not known until apply) is skipped.
+type albListenerIdleTimeoutRangeValidator struct{}
+
+func (v albListenerIdleTimeoutRangeValidator) Description(_ context.Context) string {
+	return "value must be between 1 and 600"
+}
+
+func (v albListenerIdleTimeoutRangeValidator) MarkdownDescription(_ context.Context) string {
+	return "value must be between `1` and `600`"
+}
+
+func (v albListenerIdleTimeoutRangeValidator) ValidateInt64(_ context.Context, req validator.Int64Request, resp *validator.Int64Response) {
+	if req.ConfigValue.IsNull() || req.ConfigValue.IsUnknown() {
+		return
+	}
+
+	value := req.ConfigValue.ValueInt64()
+	if value < albListenerIdleTimeoutMin || value > albListenerIdleTimeoutMax {
+		resp.Diagnostics.AddAttributeError(
+			req.Path,
+			"Invalid idle_timeout value",
+			fmt.Sprintf(
+				"idle_timeout must be between %d and %d, got %d.",
+				albListenerIdleTimeoutMin, albListenerIdleTimeoutMax, value,
+			),
+		)
+	}
 }

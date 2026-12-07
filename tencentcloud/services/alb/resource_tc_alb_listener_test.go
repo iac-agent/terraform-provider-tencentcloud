@@ -7,8 +7,10 @@ import (
 
 	"github.com/agiledragon/gomonkey/v2"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
+	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
@@ -35,6 +37,10 @@ const (
 	albListenerTestTagKey         = "tf-example-key"
 	albListenerTestTagValue       = "tf-example-value"
 	albListenerTestXffMode        = "append"
+
+	// The documented idle_timeout range is 1 to 600.
+	albListenerIdleTimeoutMinValue = int64(1)
+	albListenerIdleTimeoutMaxValue = int64(600)
 )
 
 func albListenerStr(v string) *string { return &v }
@@ -537,6 +543,57 @@ func TestAlbListenerReadDetectsXForwardedForConfigDrift(t *testing.T) {
 	}
 	if config.XForwardedForHostEnabled.ValueBool() {
 		t.Error("x_forwarded_for_host_enabled = true, want the cloud value false")
+	}
+}
+
+// TestAlbListenerIdleTimeoutValidation verifies the idle_timeout range
+// validator rejects values outside 1 to 600 and accepts the documented range and
+// a null value.
+func TestAlbListenerIdleTimeoutValidation(t *testing.T) {
+	ctx := newAlbListenerTestContext(t)
+
+	attr, ok := ctx.schema.Attributes["idle_timeout"].(schema.Int64Attribute)
+	if !ok {
+		t.Fatal("idle_timeout must be an int64 attribute")
+	}
+
+	validators := attr.Int64Validators()
+	if len(validators) == 0 {
+		t.Fatal("idle_timeout must declare a validator")
+	}
+
+	cases := []struct {
+		name      string
+		value     types.Int64
+		wantError bool
+	}{
+		{"null", types.Int64Null(), false},
+		{"unknown", types.Int64Unknown(), false},
+		{"lower", types.Int64Value(albListenerIdleTimeoutMinValue), false},
+		{"upper", types.Int64Value(albListenerIdleTimeoutMaxValue), false},
+		{"default", types.Int64Value(15), false},
+		{"below", types.Int64Value(albListenerIdleTimeoutMinValue - 1), true},
+		{"above", types.Int64Value(albListenerIdleTimeoutMaxValue + 1), true},
+	}
+
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var gotError bool
+			for _, v := range validators {
+				resp := &validator.Int64Response{}
+				v.ValidateInt64(context.Background(), validator.Int64Request{
+					Path:        path.Root("idle_timeout"),
+					ConfigValue: c.value,
+				}, resp)
+				if resp.Diagnostics.HasError() {
+					gotError = true
+				}
+			}
+
+			if gotError != c.wantError {
+				t.Errorf("idle_timeout %s: validation error = %v, want %v", c.value, gotError, c.wantError)
+			}
+		})
 	}
 }
 
