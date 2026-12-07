@@ -61,6 +61,8 @@ tencentcloud_ags_sandbox_tool
 Application Load Balancer(alb)
 Data Source
 tencentcloud_alb_security_policy_capabilities
+Resource
+tencentcloud_alb_listener
 
 Anti-DDoS(antiddos)
 Data Source
