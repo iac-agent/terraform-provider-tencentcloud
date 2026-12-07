@@ -46,7 +46,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/clb v1.3.173
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cloudaudit v1.3.40
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cls v1.3.212
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.218
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/common v1.3.226
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/config v1.3.176
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cvm v1.3.183
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cwp v1.3.30
@@ -125,7 +125,7 @@ require (
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwdoris v1.3.188
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/cdwpg v1.0.1126
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/controlcenter v1.1.51
-	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip v1.0.860
+	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/csip v1.3.226
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dasb v1.0.970
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/dbdc v1.3.174
 	github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/fwm v1.3.206
