@@ -62,6 +62,9 @@ Application Load Balancer(alb)
 Data Source
 tencentcloud_alb_security_policy_capabilities
 
+Resource
+tencentcloud_alb_target_group_target
+
 Anti-DDoS(antiddos)
 Data Source
 tencentcloud_antiddos_basic_device_status
