@@ -801,8 +801,76 @@ func refreshAlbListenerModelForRead(ctx context.Context, m *AlbListenerResourceM
 	m.GzipEnabled = fwHelper.BoolValueOrPrev(item.GzipEnabled, m.GzipEnabled)
 	m.IdleTimeout = fwHelper.Int64ValueFromUintOrPrev(item.IdleTimeout, m.IdleTimeout)
 	m.RequestTimeout = fwHelper.Int64ValueFromUintOrPrev(item.RequestTimeout, m.RequestTimeout)
+	m.XForwardedForConfig = flattenAlbListenerXForwardedForConfig(ctx, item.XForwardedForConfig, m.XForwardedForConfig, &diags)
 
 	return diags
+}
+
+// flattenAlbListenerXForwardedForConfig refreshes the X-Forwarded-For
+// configuration, keeping only the sub-fields the practitioner actually
+// configured: a sub-field that is null in the previous value stays null instead
+// of adopting a cloud default, so an omitted sub-field never turns into a
+// permanent diff against the configuration. When the whole block was not
+// configured, the previous value is kept as is.
+func flattenAlbListenerXForwardedForConfig(ctx context.Context, cloud *albv20251030.XForwardedForConfig, prev types.Object, diags *diag.Diagnostics) types.Object {
+	if cloud == nil || prev.IsNull() || prev.IsUnknown() {
+		return prev
+	}
+
+	var config AlbListenerXForwardedForConfigModel
+	diags.Append(prev.As(ctx, &config, basetypes.ObjectAsOptions{})...)
+	if diags.HasError() {
+		return prev
+	}
+
+	value, d := types.ObjectValue(AlbListenerXForwardedForConfigAttrTypes, map[string]attr.Value{
+		"x_forwarded_for_alb_id_enabled": albListenerBoolIfConfigured(
+			cloud.XForwardedForAlbIdEnabled, config.XForwardedForAlbIdEnabled),
+		"x_forwarded_for_client_src_port_enabled": albListenerBoolIfConfigured(
+			cloud.XForwardedForClientSrcPortEnabled, config.XForwardedForClientSrcPortEnabled),
+		"x_forwarded_for_host_enabled": albListenerBoolIfConfigured(
+			cloud.XForwardedForHostEnabled, config.XForwardedForHostEnabled),
+		"x_forwarded_for_mode": albListenerStringIfConfigured(
+			cloud.XForwardedForMode, config.XForwardedForMode),
+		"x_forwarded_for_port_enabled": albListenerBoolIfConfigured(
+			cloud.XForwardedForPortEnabled, config.XForwardedForPortEnabled),
+		"x_forwarded_for_proto_enabled": albListenerBoolIfConfigured(
+			cloud.XForwardedForProtoEnabled, config.XForwardedForProtoEnabled),
+		"x_tencent_client_idn_enabled": albListenerBoolIfConfigured(
+			cloud.XTencentClientIDNEnabled, config.XTencentClientIdnEnabled),
+		"x_tencent_client_sdn_enabled": albListenerBoolIfConfigured(
+			cloud.XTencentClientSDNEnabled, config.XTencentClientSdnEnabled),
+		"x_tencent_client_serial_enabled": albListenerBoolIfConfigured(
+			cloud.XTencentClientSerialEnabled, config.XTencentClientSerialEnabled),
+		"x_tencent_client_verify_enabled": albListenerBoolIfConfigured(
+			cloud.XTencentClientVerifyEnabled, config.XTencentClientVerifyEnabled),
+	})
+	diags.Append(d...)
+	if diags.HasError() {
+		return prev
+	}
+
+	return value
+}
+
+// albListenerBoolIfConfigured refreshes a bool sub-field only when the
+// practitioner configured it, so an omitted sub-field keeps its null value.
+func albListenerBoolIfConfigured(cloud *bool, prev types.Bool) types.Bool {
+	if prev.IsNull() || prev.IsUnknown() {
+		return types.BoolNull()
+	}
+
+	return fwHelper.BoolValueOrPrev(cloud, prev)
+}
+
+// albListenerStringIfConfigured is albListenerBoolIfConfigured for string
+// sub-fields.
+func albListenerStringIfConfigured(cloud *string, prev types.String) types.String {
+	if prev.IsNull() || prev.IsUnknown() {
+		return types.StringNull()
+	}
+
+	return fwHelper.StringValueOrPrev(cloud, prev)
 }
 
 // normalizeAlbListenerComputedUnknowns rewrites unknown computed attributes to

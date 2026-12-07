@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
 
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
 
@@ -492,6 +493,50 @@ func TestAlbListenerReadSuccess(t *testing.T) {
 	}
 	if got.Id.ValueString() != albListenerTestId {
 		t.Errorf("id = %q, want %q", got.Id.ValueString(), albListenerTestId)
+	}
+}
+
+// TestAlbListenerReadDetectsXForwardedForConfigDrift verifies a configured
+// X-Forwarded-For sub-field is refreshed from the cloud, so a change made
+// outside Terraform shows up in the next plan.
+func TestAlbListenerReadDetectsXForwardedForConfigDrift(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	ctx := newAlbListenerTestContext(t)
+	albClient := patchAlbListenerSdkClient(patches, ctx.client)
+	patches.ApplyMethodFunc(albClient, "DescribeListenerDetail", func(req *albv20251030.DescribeListenerDetailRequest) (*albv20251030.DescribeListenerDetailResponse, error) {
+		drifted := albListenerTestItem()
+		drifted.XForwardedForConfig = &albv20251030.XForwardedForConfig{
+			XForwardedForHostEnabled: albListenerBool(false),
+			XForwardedForMode:        albListenerStr("passthrough"),
+		}
+
+		return &albv20251030.DescribeListenerDetailResponse{Response: drifted}, nil
+	})
+
+	model := albListenerTestModel()
+	var readResp resource.ReadResponse
+	readResp.State = ctx.state(t, model)
+	ctx.resource.Read(context.Background(), resource.ReadRequest{State: ctx.state(t, model)}, &readResp)
+	if readResp.Diagnostics.HasError() {
+		t.Fatalf("Read failed: %v", readResp.Diagnostics.Errors())
+	}
+
+	var got svalb.AlbListenerResourceModel
+	if diags := readResp.State.Get(context.Background(), &got); diags.HasError() {
+		t.Fatalf("failed to read back state: %v", diags.Errors())
+	}
+
+	var config svalb.AlbListenerXForwardedForConfigModel
+	if diags := got.XForwardedForConfig.As(context.Background(), &config, basetypes.ObjectAsOptions{}); diags.HasError() {
+		t.Fatalf("failed to read x_forwarded_for_config: %v", diags.Errors())
+	}
+	if config.XForwardedForMode.ValueString() != "passthrough" {
+		t.Errorf("x_forwarded_for_mode = %q, want the cloud value passthrough", config.XForwardedForMode.ValueString())
+	}
+	if config.XForwardedForHostEnabled.ValueBool() {
+		t.Error("x_forwarded_for_host_enabled = true, want the cloud value false")
 	}
 }
 
