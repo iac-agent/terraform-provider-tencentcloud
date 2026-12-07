@@ -3876,3 +3876,54 @@ func (me *TeoService) DescribeTeoAvailableOriginACLFamilyByFilter(ctx context.Co
 
 	return
 }
+
+func (me *TeoService) DescribeTeoIpGroupReferences1207(ctx context.Context, request *teo.DescribeIPGroupReferencesRequest) (references []*teo.IPGroupReference, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teo.DescribeIPGroupReferencesResponse
+		offset   = int64(0)
+		limit    = int64(200)
+	)
+
+	references = make([]*teo.IPGroupReference, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeIPGroupReferences(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe ip group references failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe ip group references failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.References) < 1 {
+			break
+		}
+
+		references = append(references, response.Response.References...)
+
+		if len(response.Response.References) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
