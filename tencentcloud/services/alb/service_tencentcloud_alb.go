@@ -60,3 +60,142 @@ func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, re
 
 	return
 }
+
+// CreateHealthCheckTemplate creates an ALB health check template and returns
+// the newly created template id.
+func (me *AlbService) CreateHealthCheckTemplate(ctx context.Context, request *albv20251030.CreateHealthCheckTemplateRequest) (healthCheckTemplateId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *albv20251030.CreateHealthCheckTemplateResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().CreateHealthCheckTemplate(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create health check template failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create health check template failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.HealthCheckTemplateId == nil {
+		err = fmt.Errorf("api %s returns empty health check template id", request.GetAction())
+		return
+	}
+
+	healthCheckTemplateId = *response.Response.HealthCheckTemplateId
+
+	return
+}
+
+// DescribeHealthCheckTemplates queries health check templates. The API pages
+// with MaxResults / NextToken, so the full result set is fetched here and the
+// caller picks the entry it is interested in.
+func (me *AlbService) DescribeHealthCheckTemplates(ctx context.Context, request *albv20251030.DescribeHealthCheckTemplatesRequest) (healthCheckTemplates []*albv20251030.HealthCheckTemplate, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *albv20251030.DescribeHealthCheckTemplatesResponse
+	)
+
+	healthCheckTemplates = make([]*albv20251030.HealthCheckTemplate, 0)
+
+	for {
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeHealthCheckTemplates(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe health check templates failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe health check templates failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		healthCheckTemplates = append(healthCheckTemplates, response.Response.HealthCheckTemplates...)
+
+		// An empty page or an empty NextToken marks the last page.
+		if len(response.Response.HealthCheckTemplates) < 1 || response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
+
+	return
+}
+
+// ModifyHealthCheckTemplate modifies an ALB health check template.
+func (me *AlbService) ModifyHealthCheckTemplate(ctx context.Context, request *albv20251030.ModifyHealthCheckTemplateRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().ModifyHealthCheckTemplate(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify health check template failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify health check template failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteHealthCheckTemplates deletes an ALB health check template.
+func (me *AlbService) DeleteHealthCheckTemplates(ctx context.Context, request *albv20251030.DeleteHealthCheckTemplatesRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DeleteHealthCheckTemplates(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete health check templates failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete health check templates failed, reason:%+v", logId, err)
+	}
+
+	return
+}
