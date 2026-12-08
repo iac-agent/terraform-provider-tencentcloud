@@ -169,7 +169,7 @@ The `cache_prefresh` object supports the following:
 The `cache` object of `cache` supports the following:
 
 * `cache_time` - (Optional, Int) Cache expiration time settings.
-Unit: second. The maximum value is 365 days.
+Unit: second. The maximum value is 365 days. This field may return null, indicating that no valid value can be obtained.
 * `switch` - (Optional, String) Cache configuration switch.
 - `on`: Enable.
 - `off`: Disable. Note: This field may return null, indicating that no valid value can be obtained.
