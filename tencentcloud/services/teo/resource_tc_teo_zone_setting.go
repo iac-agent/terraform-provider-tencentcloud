@@ -63,7 +63,7 @@ func ResourceTencentCloudTeoZoneSetting() *schema.Resource {
 										Type:        schema.TypeString,
 										Optional:    true,
 										Computed:    true,
-										Description: "Cache configuration switch.\n- `on`: Enable.\n- `off`: Disable. Note: This field may return null, indicating that no valid value can be obtained.",
+										Description: "Cache configuration switch.\n- `on`: Enable.\n- `off`: Disable.",
 									},
 									"cache_time": {
 										Type:        schema.TypeInt,
