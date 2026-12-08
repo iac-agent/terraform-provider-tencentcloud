@@ -58,6 +58,10 @@ Agent Sandbox(ags)
 Resource
 tencentcloud_ags_sandbox_tool
 
+Application Load Balancer(alb)
+Data Source
+tencentcloud_alb_security_policy_capabilities
+
 Anti-DDoS(antiddos)
 Data Source
 tencentcloud_antiddos_basic_device_status
@@ -1679,6 +1683,8 @@ tencentcloud_teo_security_ip_group_content
 tencentcloud_teo_web_security_templates
 tencentcloud_teo_content_quota
 tencentcloud_teo_billing_data
+tencentcloud_teo_ip_group_references_1207
+tencentcloud_teo_prefetch_tasks_1207
 
 Resource
 tencentcloud_teo_zone
@@ -1689,6 +1695,7 @@ tencentcloud_teo_application_proxy_rule
 tencentcloud_teo_ownership_verify
 tencentcloud_teo_certificate_config
 tencentcloud_teo_acceleration_domain
+tencentcloud_teo_inference_domain
 tencentcloud_teo_l4_proxy
 tencentcloud_teo_l4_proxy_rule
 tencentcloud_teo_realtime_log_delivery

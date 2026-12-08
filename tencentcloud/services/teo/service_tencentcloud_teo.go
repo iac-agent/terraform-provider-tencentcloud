@@ -3704,6 +3704,67 @@ func (me *TeoService) DescribeTeoEdgeKvListByFilter(ctx context.Context, param m
 	return
 }
 
+func (me *TeoService) DescribeTeoInferenceDomainById(ctx context.Context, zoneId string, serviceId string, domain string) (ret *teo.InferenceDomain, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	request := teo.NewDescribeInferenceDomainsRequest()
+	request.ZoneId = helper.String(zoneId)
+	request.ServiceId = helper.String(serviceId)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	ratelimit.Check(request.GetAction())
+
+	var (
+		offset int64 = 0
+		limit  int64 = 200
+	)
+	var instances []*teo.InferenceDomain
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		response := teo.NewDescribeInferenceDomainsResponse()
+		err := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			result, e := me.client.UseTeoClient().DescribeInferenceDomains(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+			response = result
+			return nil
+		})
+		if err != nil {
+			errRet = err
+			return
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		if response == nil || len(response.Response.Domains) < 1 {
+			break
+		}
+
+		instances = append(instances, response.Response.Domains...)
+
+		if len(response.Response.Domains) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	for _, instance := range instances {
+		if instance != nil && instance.Domain != nil && *instance.Domain == domain {
+			ret = instance
+			break
+		}
+	}
+
+	return
+}
+
 func (me *TeoService) ApplyFreeCertificate(ctx context.Context, zoneId, domain, verificationMethod string) (dnsVerification *teo.DnsVerification, fileVerification *teo.FileVerification, errRet error) {
 	logId := tccommon.GetLogId(ctx)
 
@@ -3926,6 +3987,108 @@ func (me *TeoService) DescribeTeoInferenceServiceDeploymentRecordsByFilter(ctx c
 		return
 	}
 	log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+	return
+}
+
+func (me *TeoService) DescribeTeoIpGroupReferences1207(ctx context.Context, request *teo.DescribeIPGroupReferencesRequest) (references []*teo.IPGroupReference, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teo.DescribeIPGroupReferencesResponse
+		offset   = int64(0)
+		limit    = int64(200)
+	)
+
+	references = make([]*teo.IPGroupReference, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeIPGroupReferences(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe ip group references failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe ip group references failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.References) < 1 {
+			break
+		}
+
+		references = append(references, response.Response.References...)
+
+		if len(response.Response.References) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+func (me *TeoService) DescribeTeoPrefetchTasks(ctx context.Context, request *teov20220901.DescribePrefetchTasksRequest) (tasks []*teov20220901.Task, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribePrefetchTasksResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	tasks = make([]*teov20220901.Task, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribePrefetchTasks(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe prefetch tasks failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe prefetch tasks failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Tasks) < 1 {
+			break
+		}
+
+		tasks = append(tasks, response.Response.Tasks...)
+
+		if len(response.Response.Tasks) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
 
 	return
 }
