@@ -83,6 +83,7 @@ import (
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/gs"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/gwlb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/igtm"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ioa"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/keewidb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/kms"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/lighthouse"
@@ -618,6 +619,7 @@ func Provider() *schema.Provider {
 			"tencentcloud_kubernetes_cluster_native_node_pools":                   tke.DataSourceTencentCloudKubernetesClusterNativeNodePools(),
 			"tencentcloud_kubernetes_upgrade_tasks":                               tke.DataSourceTencentCloudKubernetesUpgradeTasks(),
 			"tencentcloud_kubernetes_upgrade_task_detail":                         tke.DataSourceTencentCloudKubernetesUpgradeTaskDetail(),
+			"tencentcloud_kubernetes_addon_values":                                tke.DataSourceTencentCloudKubernetesAddonValues(),
 			"tencentcloud_mysql_backup_list":                                      cdb.DataSourceTencentCloudMysqlBackupList(),
 			"tencentcloud_mysql_zone_config":                                      cdb.DataSourceTencentCloudMysqlZoneConfig(),
 			"tencentcloud_mysql_parameter_list":                                   cdb.DataSourceTencentCloudMysqlParameterList(),
@@ -961,6 +963,7 @@ func Provider() *schema.Provider {
 			"tencentcloud_ssm_ssh_key_pair_value":                                 ssm.DataSourceTencentCloudSsmSshKeyPairValue(),
 			"tencentcloud_cdh_instances":                                          cdh.DataSourceTencentCloudCdhInstances(),
 			"tencentcloud_dayu_eip":                                               dayuv2.DataSourceTencentCloudDayuEip(),
+			"tencentcloud_teo_available_origin_acl_family":                        teo.DataSourceTencentCloudTeoAvailableOriginAclFamily(),
 			"tencentcloud_teo_zone_available_plans":                               teo.DataSourceTencentCloudTeoZoneAvailablePlans(),
 			"tencentcloud_teo_rule_engine_settings":                               teo.DataSourceTencentCloudTeoRuleEngineSettings(),
 			"tencentcloud_teo_zones":                                              teo.DataSourceTencentCloudTeoZones(),
@@ -972,6 +975,7 @@ func Provider() *schema.Provider {
 			"tencentcloud_teo_config_group_versions":                              teo.DataSourceTencentCloudTeoConfigGroupVersions(),
 			"tencentcloud_teo_config_group_version_detail":                        teo.DataSourceTencentCloudTeoConfigGroupVersionDetail(),
 			"tencentcloud_teo_deploy_config_version_history":                      teo.DataSourceTencentCloudTeoDeployConfigVersionHistory(),
+			"tencentcloud_teo_inference_service_deployment_records":               teo.DataSourceTencentCloudTeoInferenceServiceDeploymentRecords(),
 			"tencentcloud_teo_export_zone_config":                                 teo.DataSourceTencentCloudTeoExportZoneConfig(),
 			"tencentcloud_teo_ip_group_references":                                teo.DataSourceTencentCloudTeoIPGroupReferences(),
 			"tencentcloud_teo_ip_region":                                          teo.DataSourceTencentCloudTeoIPRegion(),
@@ -2182,6 +2186,7 @@ func Provider() *schema.Provider {
 			"tencentcloud_teo_import_zone_config_operation":                                         teo.ResourceTencentCloudTeoImportZoneConfigOperation(),
 			"tencentcloud_teo_prefetch_task_operation":                                              teo.ResourceTencentCloudTeoPrefetchTaskOperation(),
 			"tencentcloud_teo_acceleration_domain":                                                  teo.ResourceTencentCloudTeoAccelerationDomain(),
+			"tencentcloud_teo_inference_domain":                                                     teo.ResourceTencentCloudTeoInferenceDomain(),
 			"tencentcloud_teo_application_proxy":                                                    teo.ResourceTencentCloudTeoApplicationProxy(),
 			"tencentcloud_teo_application_proxy_rule":                                               teo.ResourceTencentCloudTeoApplicationProxyRule(),
 			"tencentcloud_teo_realtime_log_delivery":                                                teo.ResourceTencentCloudTeoRealtimeLogDelivery(),
@@ -2800,6 +2805,7 @@ func Provider() *schema.Provider {
 			"tencentcloud_igtm_strategy":                                                            igtm.ResourceTencentCloudIgtmStrategy(),
 			"tencentcloud_igtm_package_instance":                                                    igtm.ResourceTencentCloudIgtmPackageInstance(),
 			"tencentcloud_igtm_package_task":                                                        igtm.ResourceTencentCloudIgtmPackageTask(),
+			"tencentcloud_ioa_company_directory_config":                                             ioa.ResourceTencentCloudIoaCompanyDirectoryConfig(),
 			"tencentcloud_dbdc_db_custom_cluster":                                                   dbdc.ResourceTencentCloudDbdcDbCustomCluster(),
 			"tencentcloud_dbdc_db_custom_node":                                                      dbdc.ResourceTencentCloudDbdcDbCustomNode(),
 			"tencentcloud_dbdc_node_to_db_custom_cluster_attachment":                                dbdc.ResourceTencentCloudDbdcNodeToDbCustomClusterAttachment(),

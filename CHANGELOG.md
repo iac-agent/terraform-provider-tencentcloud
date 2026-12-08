@@ -1,3 +1,61 @@
+## 1.83.44(November‌ 20, 2026)
+
+FEATURES:
+
+* **New Data Source:** `tencentcloud_monitor_dispense_region` ([#4684](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4684))
+* **New Data Source:** `tencentcloud_monitor_ext_metric` ([#4679](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4679))
+* **New Data Source:** `tencentcloud_monitor_ext_namespace` ([#4680](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4680))
+
+## 1.83.43(November‌ 19, 2026)
+
+FEATURES:
+
+* **New Data Source:** `tencentcloud_makers_deployment_log` ([#4670](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4670))
+* **New Data Source:** `tencentcloud_makers_deployments` ([#4669](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4669))
+* **New Resource:** `tencentcloud_makers_project` ([#4672](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4672))
+* **New Resource:** `tencentcloud_makers_project_envs` ([#4671](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4671))
+* **New Resource:** `tencentcloud_makers_zone_custom_domain` ([#4668](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4668))
+* **New Resource:** `tencentcloud_teo_apply_free_certificate` ([#4615](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4615))
+* **New Resource:** `tencentcloud_monitor_dispense_external_rule` ([#4658](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4658))
+
+ENHANCEMENTS:
+
+* action/tencentcloud_organization_provision_role_configuration: optimize code logic. ([#4674](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4674))
+* action/tencentcloud_redis_valkey_module: update ([#4665](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4665))
+* resource/tencentcloud_cdn_domain: support new parameter ([#4661](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4661))
+* resource/tencentcloud_ckafka_route: optimize code logic ([#4673](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4673))
+* resource/tencentcloud_cls_ckafka_consumer: support new parameter ([#4659](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4659))
+* resource/tencentcloud_mongodb_instance: update doc. ([#4667](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4667))
+* resource/tencentcloud_mongodb_instance: update schema. ([#4675](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4675))
+* resource/tencentcloud_private_dns_forward_rule: optimize code logic ([#4677](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4677))
+* resource/tencentcloud_provision_role_configuration_operation: update doc. ([#4674](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4674))
+* resource/tencentcloud_tdmysql_db_instance: update doc. ([#4678](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4678))
+
+## 1.83.42(November‌ 13, 2026)
+
+FEATURES:
+
+* **New Data Source:** `tencentcloud_config_list_aggregate_compliance_packs` ([#4629](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4629))
+* **New Data Source:** `tencentcloud_kubernetes_addon_values` ([#4601](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4601))
+* **New Resource:** `tencentcloud_ags_sandbox_tool` ([#4636](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4636))
+* **New Resource:** `tencentcloud_cam_update_password_rule_config` ([#4646](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4646))
+* **New Resource:** `tencentcloud_config_aggregate_compliance_pack` ([#4628](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4628))
+* **New Resource:** `tencentcloud_ioa_company_directory_config` ([#4514](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4514))
+* **New Resource:** `tencentcloud_ioa_delivery_server` ([#4662](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4662))
+* **New Resource:** `tencentcloud_ioa_delivery_strategy` ([#4663](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4663))
+
+ENHANCEMENTS:
+
+* docs: update tencentcloud_redis_instance document ([#4660](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4660))
+* resource/tencentcloud_kubernetes_node_pool: optimize code logic ([#4655](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4655))
+* resource/tencentcloud_nat_gateway_snat: optimize code logic ([#4657](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4657))
+* resource/tencentcloud_tdmq_rabbitmq_vip_instance: update `resource_tags` ([#4651](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4651))
+* resource/tencentcloud_vod_aigc_api_token: support ext_info and action_type fields with an Update flow ([#4648](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4648))
+* tencentcloud_cbs_snapshot_policy: support day_of_month, interval_days, is_activated and is_permanent parameters ([#4652](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4652))
+* tencentcloud_cynosdb_cluster_slave_zone: add binlog_sync_way and semi_sync_timeout parameters ([#4649](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4649))
+* tencentcloud_kubernetes_cluster_attachment: support skip_validate_options, skip_options parameter ([#4650](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4650))
+* tencentcloud_vod_aigc_quota: support quota_period, reset_day and per-model quotas ([#4645](https://github.com/tencentcloudstack/terraform-provider-tencentcloud/pull/4645))
+
 ## 1.83.41(November‌ 6, 2026)
 
 FEATURES:

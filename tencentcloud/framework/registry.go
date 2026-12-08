@@ -31,13 +31,19 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ags"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/alb"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/antiddos"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/bdrc"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/cam"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/config"
+	crs "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/crs"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/dlc"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ioa"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/kms"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/makers"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/mongodb"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/monitor"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/oceanus"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssl"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/ssm"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/tco"
@@ -49,12 +55,29 @@ var resourcesMap = map[string]func() resource.Resource{
 	"tencentcloud_ags_sandbox_tool":                 ags.NewAgsSandboxToolResource,
 	"tencentcloud_cam_update_password_rule_config":  cam.NewCamUpdatePasswordRuleConfigResource,
 	"tencentcloud_config_aggregate_compliance_pack": config.NewConfigAggregateCompliancePackResource,
+	"tencentcloud_ioa_delivery_server":              ioa.NewIoaDeliveryServerResource,
+	"tencentcloud_ioa_delivery_strategy":            ioa.NewIoaDeliveryStrategyResource,
+	"tencentcloud_monitor_dispense_external_rule":   monitor.NewMonitorDispenseExternalRuleResource,
+	"tencentcloud_makers_zone_custom_domain":        makers.NewMakersZoneCustomDomainResource,
+	"tencentcloud_makers_project":                   makers.NewMakersProjectResource,
+	"tencentcloud_makers_project_envs":              makers.NewMakersProjectEnvsResource,
+	"tencentcloud_oceanus_cluster":                  oceanus.NewOceanusClusterResource,
 	"tencentcloud_ssm_secret_version_v2":            ssm.NewSsmSecretVersionV2Resource,
 }
 
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
+	"tencentcloud_alb_security_policy_capabilities":       alb.NewAlbSecurityPolicyCapabilitiesDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
+	"tencentcloud_monitor_ext_metric":                     monitor.NewMonitorExtMetricDataSource,
+	"tencentcloud_monitor_ext_namespace":                  monitor.NewMonitorExtNamespaceDataSource,
+	"tencentcloud_monitor_dispense_region":                monitor.NewMonitorDispenseRegionDataSource,
+	"tencentcloud_makers_deployment_log":                  makers.NewMakersDeploymentLogDataSource,
+	"tencentcloud_makers_deployments":                     makers.NewMakersDeploymentsDataSource,
+	"tencentcloud_teo_ip_group_references_1207":           teo.NewTeoIpGroupReferences1207DataSource,
+	"tencentcloud_teo_prefetch_tasks_1207":                teo.NewTeoPrefetchTasks1207DataSource,
+	"tencentcloud_teo_custom_groups_1207":                 teo.NewTeoCustomGroups1207DataSource,
+	"tencentcloud_teo_realtime_log_delivery_tasks_1208":   teo.NewTeoRealtimeLogDeliveryTasks1208DataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function
@@ -78,11 +101,15 @@ var actionsMap = map[string]func() action.Action{
 	"tencentcloud_bdrc_run_copy_pair_tasks":                  bdrc.NewBdrcRunCopyPairTasks,
 	"tencentcloud_dlc_initialize_tc_lake":                    dlc.NewDlcInitializeTCLake,
 	"tencentcloud_kms_instance":                              kms.NewKmsInstance,
+	"tencentcloud_redis_valkey_module":                       crs.NewRedisValkeyModule,
+	"tencentcloud_makers_deployment":                         makers.NewMakersDeployment,
 	"tencentcloud_mongodb_restore_db_instance":               mongodb.NewMongodbRestoreDbInstance,
 	"tencentcloud_organization_provision_role_configuration": tco.NewTcoProvisionRoleConfiguration,
 	"tencentcloud_ssl_upload_certificate_instance":           ssl.NewSslUploadCertificateInstance,
 	"tencentcloud_ssm_service":                               ssm.NewSsmServiceAction,
 	"tencentcloud_teo_confirm_origin_acl_update":             teo.NewTeoConfirmOriginAclUpdate,
+	"tencentcloud_teo_apply_free_certificate":                teo.NewTeoApplyFreeCertificate,
+	"tencentcloud_teo_plan_for_zone":                         teo.NewTeoPlanForZoneAction,
 }
 
 // factoriesOf converts a name → factory registry map into the factory slice the
