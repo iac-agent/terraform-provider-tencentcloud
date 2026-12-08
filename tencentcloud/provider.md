@@ -1684,6 +1684,7 @@ tencentcloud_teo_content_quota
 tencentcloud_teo_billing_data
 tencentcloud_teo_ip_group_references_1207
 tencentcloud_teo_prefetch_tasks_1207
+tencentcloud_teo_custom_groups_1207
 
 Resource
 tencentcloud_teo_zone
