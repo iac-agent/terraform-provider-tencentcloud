@@ -69,7 +69,7 @@ func ResourceTencentCloudTeoZoneSetting() *schema.Resource {
 										Type:        schema.TypeInt,
 										Optional:    true,
 										Computed:    true,
-										Description: "Cache expiration time settings.\nUnit: second. The maximum value is 365 days. Note: This field may return null, indicating that no valid value can be obtained.",
+										Description: "Cache expiration time settings.\nUnit: second. The maximum value is 365 days. This field may return null, indicating that no valid value can be obtained.",
 									},
 								},
 							},
@@ -478,7 +478,7 @@ func ResourceTencentCloudTeoZoneSetting() *schema.Resource {
 						"percent": {
 							Type:        schema.TypeInt,
 							Optional:    true,
-							Description: "Percentage of cache time before try to prefetch. Valid value range: 1-99.",
+							Description: "Percentage of cache time before try to prefresh. Valid value range: 1-99.",
 						},
 					},
 				},
