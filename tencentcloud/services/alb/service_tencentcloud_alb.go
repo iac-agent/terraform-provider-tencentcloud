@@ -60,3 +60,57 @@ func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, re
 
 	return
 }
+
+// DescribeAlbRules queries the forwarding rules of a listener. The API pages
+// with MaxResults/NextToken, so the loop below keeps fetching until the
+// response carries no NextToken (or an empty page); TotalCount stays an
+// internal paging detail and is never returned.
+func (me *AlbService) DescribeAlbRules(ctx context.Context, request *albv20251030.DescribeRulesRequest) (rules []*albv20251030.RuleOutput, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *albv20251030.DescribeRulesResponse
+		limit    = int64(100)
+	)
+
+	rules = make([]*albv20251030.RuleOutput, 0)
+
+	for {
+		request.MaxResults = &limit
+
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe rules failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe rules failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Rules) < 1 {
+			break
+		}
+
+		rules = append(rules, response.Response.Rules...)
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
+
+	return
+}
