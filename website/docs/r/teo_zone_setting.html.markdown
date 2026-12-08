@@ -172,7 +172,7 @@ The `cache` object of `cache` supports the following:
 Unit: second. The maximum value is 365 days. Note: This field may return null, indicating that no valid value can be obtained.
 * `switch` - (Optional, String) Cache configuration switch.
 - `on`: Enable.
-- `off`: Disable. Note: This field may return null, indicating that no valid value can be obtained.
+- `off`: Disable.
 
 The `cache` object supports the following:
 
