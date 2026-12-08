@@ -59,6 +59,9 @@ Resource
 tencentcloud_ags_sandbox_tool
 
 Application Load Balancer(alb)
+Resource
+tencentcloud_alb_health_check_template
+
 Data Source
 tencentcloud_alb_security_policy_capabilities
 
