@@ -22,6 +22,60 @@ type AlbService struct {
 	client *connectivity.TencentCloudClient
 }
 
+// DescribeTargetGroupTargets queries the backend services of a target group.
+// The API pages with MaxResults/NextToken, so the method itself loops until the
+// whole result set is collected; TotalCount stays an internal paging detail and
+// never leaves this method.
+func (me *AlbService) DescribeTargetGroupTargets(ctx context.Context, request *albv20251030.DescribeTargetGroupTargetsRequest) (targets []*albv20251030.TargetOutput, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *albv20251030.DescribeTargetGroupTargetsResponse
+	)
+
+	targets = make([]*albv20251030.TargetOutput, 0)
+	pageSize := uint64(100)
+
+	for {
+		request.MaxResults = &pageSize
+
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeTargetGroupTargets(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe target group targets failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe target group targets failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		page := response.Response.Targets
+		if len(page) < 1 {
+			break
+		}
+
+		targets = append(targets, page...)
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+		request.NextToken = response.Response.NextToken
+	}
+
+	return
+}
+
 // DescribeSecurityPolicyCapabilities queries the TLS security policy
 // capabilities (supported TLS protocol versions and their cipher suites) of
 // the current region. The API takes no request parameters and returns the
