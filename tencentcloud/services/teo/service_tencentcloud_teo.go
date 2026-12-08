@@ -4040,6 +4040,57 @@ func (me *TeoService) DescribeTeoPrefetchTasks(ctx context.Context, request *teo
 	return
 }
 
+func (me *TeoService) DescribeTeoRealtimeLogDeliveryTasks(ctx context.Context, request *teov20220901.DescribeRealtimeLogDeliveryTasksRequest) (tasks []*teov20220901.RealtimeLogDeliveryTask, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeRealtimeLogDeliveryTasksResponse
+		offset   = int64(0)
+		limit    = uint64(100)
+	)
+
+	tasks = make([]*teov20220901.RealtimeLogDeliveryTask, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeRealtimeLogDeliveryTasks(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe realtime log delivery tasks failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe realtime log delivery tasks failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.RealtimeLogDeliveryTasks) < 1 {
+			break
+		}
+
+		tasks = append(tasks, response.Response.RealtimeLogDeliveryTasks...)
+
+		if uint64(len(response.Response.RealtimeLogDeliveryTasks)) < limit {
+			break
+		}
+
+		offset += int64(limit)
+	}
+
+	return
+}
+
 func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov20220901.DescribeCustomGroupsRequest) (customGroups []*teov20220901.CustomGroup, errRet error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)
