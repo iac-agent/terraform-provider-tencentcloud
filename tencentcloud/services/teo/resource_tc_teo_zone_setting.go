@@ -69,7 +69,7 @@ func ResourceTencentCloudTeoZoneSetting() *schema.Resource {
 										Type:        schema.TypeInt,
 										Optional:    true,
 										Computed:    true,
-										Description: "Cache expiration time settings.\nUnit: second. The maximum value is 365 days. Note: This field may return null, indicating that no valid value can be obtained.",
+										Description: "Cache expiration time settings.\nUnit: second. The maximum value is 365 days.",
 									},
 								},
 							},
