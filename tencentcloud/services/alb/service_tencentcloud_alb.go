@@ -11,6 +11,7 @@ import (
 	albv20251030 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
 
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	fwHelper "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/framework/helper"
 	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/ratelimit"
 )
 
@@ -57,6 +58,67 @@ func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, re
 	}
 
 	capabilities = append(capabilities, response.Response.SecurityPolicyCapabilities...)
+
+	return
+}
+
+// albTargetGroupTargetsPageSize is the page size used by the internal
+// NextToken paging loop of DescribeTargetGroupTargets (the API maximum).
+const albTargetGroupTargetsPageSize = 100
+
+// DescribeTargetGroupTargets queries the backend services of a target group.
+// The API pages with MaxResults/NextToken, so the paging loop lives here: the
+// full list is returned and the total count stays an internal detail.
+func (me *AlbService) DescribeTargetGroupTargets(ctx context.Context, request *albv20251030.DescribeTargetGroupTargetsRequest) (targets []*albv20251030.TargetOutput, err error) {
+	var (
+		logId = tccommon.GetLogId(ctx)
+	)
+
+	targets = make([]*albv20251030.TargetOutput, 0)
+	request.MaxResults = fwHelper.Uint64(albTargetGroupTargetsPageSize)
+
+	for {
+		var response *albv20251030.DescribeTargetGroupTargetsResponse
+
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeTargetGroupTargets(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe target group targets failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe target group targets failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		page := response.Response.Targets
+		if len(page) < 1 {
+			break
+		}
+
+		targets = append(targets, page...)
+
+		if len(page) < albTargetGroupTargetsPageSize {
+			break
+		}
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
 
 	return
 }
