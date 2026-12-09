@@ -60,3 +60,39 @@ func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, re
 
 	return
 }
+
+// DescribeQuota queries the quotas of the current account or region by quota
+// type. The API takes no pagination fields and returns the full quota list in
+// one call, so no pagination loop is involved.
+func (me *AlbService) DescribeQuota(ctx context.Context, request *albv20251030.DescribeQuotaRequest) (quotas []*albv20251030.QuotaInfo, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *albv20251030.DescribeQuotaResponse
+	)
+
+	errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseAlbV20251030Client().DescribeQuota(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("describe quota failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s describe quota failed, reason:%+v", logId, errRet)
+		return nil, errRet
+	}
+
+	quotas = append(quotas, response.Response.Quotas...)
+
+	return
+}
