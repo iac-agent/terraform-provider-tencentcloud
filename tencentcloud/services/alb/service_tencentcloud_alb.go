@@ -60,3 +60,61 @@ func (me *AlbService) DescribeSecurityPolicyCapabilities(ctx context.Context, re
 
 	return
 }
+
+// DescribeTargetGroupTargets queries the backend services in a target group.
+// The API pages with MaxResults/NextToken (a token cursor, not an offset), so
+// the paging loop lives here and the caller receives the complete list. The
+// returned TotalCount is a paging detail and never leaves this method.
+func (me *AlbService) DescribeTargetGroupTargets(ctx context.Context, request *albv20251030.DescribeTargetGroupTargetsRequest) (targets []*albv20251030.TargetOutput, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *albv20251030.DescribeTargetGroupTargetsResponse
+		limit    = uint64(100) // the maximum MaxResults documented by the API
+	)
+
+	// The named result is initialised here, not in the var block above.
+	targets = make([]*albv20251030.TargetOutput, 0)
+
+	for {
+		request.MaxResults = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeTargetGroupTargets(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe target group targets failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe target group targets failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Targets) < 1 {
+			break
+		}
+
+		targets = append(targets, response.Response.Targets...)
+
+		if len(response.Response.Targets) < int(limit) {
+			break
+		}
+
+		if response.Response.NextToken == nil || *response.Response.NextToken == "" {
+			break
+		}
+
+		request.NextToken = response.Response.NextToken
+	}
+
+	return
+}
