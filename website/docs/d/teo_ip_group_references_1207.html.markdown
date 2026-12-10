@@ -31,6 +31,8 @@ The following arguments are supported:
 
 In addition to all arguments above, the following attributes are exported:
 
+* `id` - ID of the data source, a random token.
+* `references` - Configuration information referencing the IP group.
   * `entity_id` - Entity identifier, whose meaning depends on EntityType: WebSec.ZonePolicy: site ID; WebSec.HostPolicy: domain name; WebSec.Template: template ID; DDoS.L4Proxy: instance ID; DDoS.L3Transit: instance ID.
   * `entity_name` - Entity identifier, whose meaning depends on EntityType: WebSec.ZonePolicy: empty; WebSec.HostPolicy: empty; WebSec.Template: template name; DDoS.L4Proxy: empty; DDoS.L3Transit: empty.
   * `entity_type` - Entity type. Enum values: WebSec.ZonePolicy: site-level protection policy; WebSec.HostPolicy: domain-level protection policy; WebSec.Template: policy template; DDoS.L4Proxy: Layer-4 proxy DDoS protection; DDoS.L3Transit: Layer-3 transit DDoS protection.
@@ -38,7 +40,5 @@ In addition to all arguments above, the following attributes are exported:
   * `sub_entity_name` - Sub-entity name, whose meaning depends on SubEntityType: WebSec.ExceptionRule: rule name; WebSec.BasicAccessRule: rule name; WebSec.PreciseMatchRule: rule name; WebSec.RateLimitRule: rule name; WebSec.BotCustomRule: rule name; DDoS.L4Proxy.IpAccessControl: rule name, where block means blocklist and allow means allowlist; DDoS.L3Transit.IpAccessControl: rule name, where block means blocklist and allow means allowlist.
   * `sub_entity_type` - Sub-entity type. Enum values: WebSec.ExceptionRule: protection exception rule; WebSec.BasicAccessRule: basic access control; WebSec.PreciseMatchRule: precise match rule; WebSec.RateLimitRule: precise rate limiting; WebSec.BotCustomRule: advanced bot management - custom rule; DDoS.L4Proxy.IpAccessControl: Layer-4 proxy DDoS protection - IP blocklist and allowlist; DDoS.L3Transit.IpAccessControl: Layer-3 transit DDoS protection - IP blocklist and allowlist.
   * `zone_id` - Site ID.
-* `id` - ID of the data source, a random token.
-* `references` - Configuration information referencing the IP group.
 
 

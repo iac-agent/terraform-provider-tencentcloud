@@ -32,15 +32,15 @@ The following arguments are supported:
 
 In addition to all arguments above, the following attributes are exported:
 
-    * `content` - Item content.
-    * `item_type` - Item type. Valid values: JA3 (JA3 fingerprint, available only when the GroupType of the group is TLSFingerprint), JA4 (JA4 fingerprint, available only when the GroupType of the group is TLSFingerprint), UA (UA value, available only when the GroupType of the group is UA), Referer (Referer value, available only when the GroupType of the group is Referer).
+* `custom_groups` - Custom group list that meets the type list condition.
   * `group_id` - Unique identifier ID of the custom group.
   * `group_item_total_count` - Total number of custom group items.
   * `group_items` - Custom group item list.
+    * `content` - Item content.
+    * `item_type` - Item type. Valid values: JA3 (JA3 fingerprint, available only when the GroupType of the group is TLSFingerprint), JA4 (JA4 fingerprint, available only when the GroupType of the group is TLSFingerprint), UA (UA value, available only when the GroupType of the group is UA), Referer (Referer value, available only when the GroupType of the group is Referer).
   * `group_name` - Custom group name.
   * `group_type` - Custom group type. Valid values: TLSFingerprint (TLS fingerprint group), UA (UA group), Referer (Referer group).
   * `ref_count` - Number of times the custom group is referenced.
-* `custom_groups` - Custom group list that meets the type list condition.
 * `id` - ID of the data source, a random token.
 
 
