@@ -48,6 +48,8 @@ The `filters` object supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
+* `id` - ID of the data source, a random token.
+* `tasks` - Task result list.
   * `create_time` - Task creation time.
   * `fail_message` - Description of the failure reason of the cache purge or prefetch.
   * `fail_type` - Failure type of the purge or prefetch. Valid values: taskFailed (task failed), quotaExceeded (quota exceeded), downloadManifestFailed (failed to download the manifest file), accessDenied (access denied), originPullFailed (origin pull failed).
@@ -57,7 +59,5 @@ In addition to all arguments above, the following attributes are exported:
   * `target` - Resource.
   * `type` - Task type.
   * `update_time` - Task completion time.
-* `id` - ID of the data source, a random token.
-* `tasks` - Task result list.
 
 

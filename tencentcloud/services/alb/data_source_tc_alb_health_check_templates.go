@@ -61,7 +61,7 @@ var AlbHealthCheckTemplatesTagAttrTypes = map[string]attr.Type{
 // health_check_templates.
 type AlbHealthCheckTemplatesItemModel struct {
 	CreateTime                    types.String `tfsdk:"create_time"`
-	HealthCheckCodes              types.List   `tfsdk:"health_check_codes"`
+	HealthCheckCodes              types.Set    `tfsdk:"health_check_codes"`
 	HealthCheckHealthyThreshold   types.Int64  `tfsdk:"health_check_healthy_threshold"`
 	HealthCheckHost               types.String `tfsdk:"health_check_host"`
 	HealthCheckHttpVersion        types.String `tfsdk:"health_check_http_version"`
@@ -82,7 +82,7 @@ type AlbHealthCheckTemplatesItemModel struct {
 // health_check_templates elements.
 var AlbHealthCheckTemplatesItemAttrTypes = map[string]attr.Type{
 	"create_time":                      types.StringType,
-	"health_check_codes":               types.ListType{ElemType: types.StringType},
+	"health_check_codes":               types.SetType{ElemType: types.StringType},
 	"health_check_healthy_threshold":   types.Int64Type,
 	"health_check_host":                types.StringType,
 	"health_check_http_version":        types.StringType,
@@ -146,7 +146,7 @@ func (d *AlbHealthCheckTemplatesDataSource) Schema(_ context.Context, _ datasour
 							Computed:    true,
 							Description: "Creation time.",
 						},
-						"health_check_codes": schema.ListAttribute{
+						"health_check_codes": schema.SetAttribute{
 							Computed:    true,
 							ElementType: types.StringType,
 							Description: "Health check status codes. Valid values: when the health check protocol is HTTP/HTTPS: http_1xx, http_2xx (default), http_3xx, http_4xx, http_5xx; when the health check protocol is GRPC/GRPCS: the default value is 12, the value range is 0-99, and the input value can be a number, multiple numbers, a range, or a combination of them, such as \"20\" or \"0-99\".",
@@ -307,7 +307,7 @@ func (d *AlbHealthCheckTemplatesDataSource) Read(ctx context.Context, req dataso
 
 		items = append(items, AlbHealthCheckTemplatesItemModel{
 			CreateTime:                    fwHelper.StringPointerValueOrNull(item.CreateTime),
-			HealthCheckCodes:              fwHelper.ListFromPointers(ctx, types.StringType, item.HealthCheckCodes, &resp.Diagnostics),
+			HealthCheckCodes:              fwHelper.SetFromPointers(ctx, types.StringType, item.HealthCheckCodes, &resp.Diagnostics),
 			HealthCheckHealthyThreshold:   fwHelper.Int64ValueFromUint(item.HealthCheckHealthyThreshold),
 			HealthCheckHost:               fwHelper.StringPointerValueOrNull(item.HealthCheckHost),
 			HealthCheckHttpVersion:        fwHelper.StringPointerValueOrNull(item.HealthCheckHttpVersion),

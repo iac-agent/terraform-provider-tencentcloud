@@ -101,42 +101,42 @@ The `global_tags` object of `producer` supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
-      * `expression` - Expression.
-      * `key` - Dimension key.
-      * `key` - Dimension name.
-      * `value` - Dimension value.
-      * `values` - Dimension value list.
-    * `brokers` - Kafka broker address to dispense to.
-    * `cn_meaning` - Chinese meaning of the metric.
-    * `condition_id` - Filter condition id.
-    * `default_tags` - Default dimension groups. Only dimensions are provided.
-    * `dimension_flag` - Whether external dimensions are configured for the metric.
-    * `dispense_filters` - Filter condition list.
-    * `en_meaning` - English meaning of the metric.
-    * `ext_metric` - External metric name.
-    * `global_tags` - Global dimension groups.
-    * `merge` - Whether to merge metrics. Default value: `1` (merged).
-    * `metric_c_name` - Chinese metric name.
-    * `metric_name` - Metric name.
-    * `password` - Kafka password.
-    * `protocol_type` - Dispense protocol type. Valid values: `0` stormRetPb, `1` tcbDispensePb, `2` stormRetJson, `3` ADPPb (deprecated), `4` zhongtai pb.
-    * `topic` - Kafka topic to dispense to.
-    * `type` - Target type.
-    * `unit` - Metric unit.
-    * `username` - Kafka user name.
+* `id` - Id of the resource, which is the string form of `rule_id`.
+* `rule_id` - Dispense rule id assigned by the cloud side on creation.
+* `rule` - Rule detail reported by the describe API.
   * `dispense_conditions` - Dispense filter conditions.
+    * `condition_id` - Filter condition id.
+    * `dispense_filters` - Filter condition list.
+      * `expression` - Expression.
+      * `key` - Dimension name.
+      * `values` - Dimension value list.
+    * `ext_metric` - External metric name.
   * `dispense_regions` - Dispense region list.
   * `ext_metric` - External metric list.
+    * `cn_meaning` - Chinese meaning of the metric.
+    * `dimension_flag` - Whether external dimensions are configured for the metric.
+    * `en_meaning` - English meaning of the metric.
+    * `metric_c_name` - Chinese metric name.
+    * `metric_name` - Metric name.
+    * `unit` - Metric unit.
   * `ext_namespace` - External namespace.
   * `name` - Rule name.
   * `period` - Metric statistical period list.
   * `producer` - Producer information.
+    * `brokers` - Kafka broker address to dispense to.
+    * `default_tags` - Default dimension groups. Only dimensions are provided.
+    * `global_tags` - Global dimension groups.
+      * `key` - Dimension key.
+      * `value` - Dimension value.
+    * `merge` - Whether to merge metrics. Default value: `1` (merged).
+    * `password` - Kafka password.
+    * `protocol_type` - Dispense protocol type. Valid values: `0` stormRetPb, `1` tcbDispensePb, `2` stormRetJson, `3` ADPPb (deprecated), `4` zhongtai pb.
+    * `topic` - Kafka topic to dispense to.
+    * `type` - Target type.
+    * `username` - Kafka user name.
   * `rule_id` - Rule id.
   * `status` - Rule trigger status.
   * `update_time` - Update time.
-* `id` - Id of the resource, which is the string form of `rule_id`.
-* `rule_id` - Dispense rule id assigned by the cloud side on creation.
-* `rule` - Rule detail reported by the describe API.
 
 ## API Reference
 

@@ -41,8 +41,7 @@ The `filters` object supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
-    * `tag_key` - Key of the tag.
-    * `tag_value` - Value of the tag.
+* `health_check_templates` - Health check template list.
   * `create_time` - Creation time.
   * `health_check_codes` - Health check status codes. Valid values: when the health check protocol is HTTP/HTTPS: http_1xx, http_2xx (default), http_3xx, http_4xx, http_5xx; when the health check protocol is GRPC/GRPCS: the default value is 12, the value range is 0-99, and the input value can be a number, multiple numbers, a range, or a combination of them, such as "20" or "0-99".
   * `health_check_healthy_threshold` - Threshold for judging whether the backend service is healthy, that is, the number of consecutive successful health checks after which the backend service status changes from unhealthy to healthy. Value range: 2-10. Default value: 2.
@@ -59,7 +58,8 @@ In addition to all arguments above, the following attributes are exported:
   * `health_check_unhealthy_threshold` - Threshold for judging whether the backend service is unhealthy, that is, the number of consecutive failed health checks after which the backend service status changes from healthy to unhealthy. Value range: 2-10. Default value: 2.
   * `modify_time` - Modification time.
   * `tags` - Tags.
-* `health_check_templates` - Health check template list.
+    * `tag_key` - Key of the tag.
+    * `tag_value` - Value of the tag.
 * `id` - ID of the data source, a random token.
 
 

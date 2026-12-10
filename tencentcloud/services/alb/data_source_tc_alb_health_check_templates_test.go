@@ -74,7 +74,7 @@ func albHealthCheckTemplatesItemType() tftypes.Object {
 	return tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
 			"create_time":                      tftypes.String,
-			"health_check_codes":               tftypes.List{ElementType: tftypes.String},
+			"health_check_codes":               tftypes.Set{ElementType: tftypes.String},
 			"health_check_healthy_threshold":   tftypes.Number,
 			"health_check_host":                tftypes.String,
 			"health_check_http_version":        tftypes.String,
@@ -249,10 +249,12 @@ func TestAlbHealthCheckTemplates_ReadBasic(t *testing.T) {
 	assert.Equal(t, int64(4), items[0].HealthCheckUnhealthyThreshold.ValueInt64())
 	assert.Equal(t, "2024-01-02 00:00:00", items[0].ModifyTime.ValueString())
 
+	// health_check_codes is a Set: the cloud may return the codes in any
+	// order, so only membership is asserted.
 	codes := make([]string, 0, 2)
 	resp.Diagnostics.Append(items[0].HealthCheckCodes.ElementsAs(context.Background(), &codes, false)...)
 	assert.False(t, resp.Diagnostics.HasError())
-	assert.Equal(t, []string{"http_2xx", "http_3xx"}, codes)
+	assert.ElementsMatch(t, []string{"http_2xx", "http_3xx"}, codes)
 
 	var tags []svalb.AlbHealthCheckTemplatesTagModel
 	resp.Diagnostics.Append(items[0].Tags.ElementsAs(context.Background(), &tags, false)...)

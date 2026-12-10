@@ -27,9 +27,9 @@ The following arguments are supported:
 
 In addition to all arguments above, the following attributes are exported:
 
-  * `ciphers` - List of supported cipher suites.
-  * `tls_version` - Supported TLS protocol version. Valid values: TLSv1.0, TLSv1.1, TLSv1.2, TLSv1.3.
 * `id` - ID of the data source, a random token.
 * `security_policy_capabilities` - List of security policy capabilities. Returns all TLS versions supported by the current region and the cipher suites each version supports.
+  * `ciphers` - List of supported cipher suites.
+  * `tls_version` - Supported TLS protocol version. Valid values: TLSv1.0, TLSv1.1, TLSv1.2, TLSv1.3.
 
 
