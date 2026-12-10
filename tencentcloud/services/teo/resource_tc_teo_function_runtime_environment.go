@@ -42,7 +42,7 @@ func ResourceTencentCloudTeoFunctionRuntimeEnvironment() *schema.Resource {
 			"environment_variables": {
 				Type:        schema.TypeList,
 				Required:    true,
-				Description: "The environment variable list.",
+				Description: "The environment variable list. A function runtime environment supports up to 64 variables.",
 				Elem: &schema.Resource{
 					Schema: map[string]*schema.Schema{
 						"key": {
@@ -52,13 +52,14 @@ func ResourceTencentCloudTeoFunctionRuntimeEnvironment() *schema.Resource {
 						},
 						"value": {
 							Type:        schema.TypeString,
-							Required:    true,
-							Description: "The value of the variable, which is limited to a maximum of 5000 bytes. The default value is empty.",
+							Optional:    true,
+							Description: "The value of the variable, which is limited to a maximum of 5000 bytes. Default value: empty.",
 						},
 						"type": {
 							Type:        schema.TypeString,
-							Required:    true,
-							Description: "The type of the variable can have the following values:  - `string`: Represents a string type.  - `json`: Represents a JSON object type.",
+							Optional:    true,
+							Computed:    true,
+							Description: "The type of the variable can have the following values:  - `string`: Represents a string type.  - `json`: Represents a JSON object type.  - `secret`: Represents a secret type. Default value: `string`.",
 						},
 					},
 				},
@@ -105,7 +106,7 @@ func resourceTencentCloudTeoFunctionRuntimeEnvironmentCreate(d *schema.ResourceD
 			if v, ok := environmentVariablesMap["value"]; ok {
 				functionEnvironmentVariable.Value = helper.String(v.(string))
 			}
-			if v, ok := environmentVariablesMap["type"]; ok {
+			if v, ok := environmentVariablesMap["type"]; ok && v.(string) != "" {
 				functionEnvironmentVariable.Type = helper.String(v.(string))
 			}
 			request.EnvironmentVariables = append(request.EnvironmentVariables, &functionEnvironmentVariable)
@@ -236,7 +237,7 @@ func resourceTencentCloudTeoFunctionRuntimeEnvironmentUpdate(d *schema.ResourceD
 				if v, ok := environmentVariablesMap["value"]; ok {
 					functionEnvironmentVariable.Value = helper.String(v.(string))
 				}
-				if v, ok := environmentVariablesMap["type"]; ok {
+				if v, ok := environmentVariablesMap["type"]; ok && v.(string) != "" {
 					functionEnvironmentVariable.Type = helper.String(v.(string))
 				}
 				request.EnvironmentVariables = append(request.EnvironmentVariables, &functionEnvironmentVariable)
@@ -298,7 +299,7 @@ func resourceTencentCloudTeoFunctionRuntimeEnvironmentDelete(d *schema.ResourceD
 			if v, ok := environmentVariablesMap["value"]; ok {
 				functionEnvironmentVariable.Value = helper.String(v.(string))
 			}
-			if v, ok := environmentVariablesMap["type"]; ok {
+			if v, ok := environmentVariablesMap["type"]; ok && v.(string) != "" {
 				functionEnvironmentVariable.Type = helper.String(v.(string))
 			}
 			request.EnvironmentVariables = append(request.EnvironmentVariables, &functionEnvironmentVariable)
