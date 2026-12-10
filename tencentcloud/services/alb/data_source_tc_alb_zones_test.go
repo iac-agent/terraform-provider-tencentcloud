@@ -38,8 +38,9 @@ func albZonesSchema(t *testing.T) schema.Schema {
 func albZonesRootType() tftypes.Object {
 	return tftypes.Object{
 		AttributeTypes: map[string]tftypes.Type{
-			"id":    tftypes.String,
-			"zones": tftypes.List{ElementType: albZonesItemType()},
+			"id":          tftypes.String,
+			"zone_status": tftypes.String,
+			"zones":       tftypes.List{ElementType: albZonesItemType()},
 		},
 	}
 }
@@ -55,12 +56,18 @@ func albZonesItemType() tftypes.Object {
 	}
 }
 
-// buildAlbZonesRawValue builds the raw config value; the data source has no
-// query input, so every attribute is unset (nil).
+// buildAlbZonesRawValue builds the raw config value with no query input set.
 func buildAlbZonesRawValue() tftypes.Value {
+	return buildAlbZonesRawValueWithZoneStatus(nil)
+}
+
+// buildAlbZonesRawValueWithZoneStatus builds the raw config value with the
+// optional zone_status filter set to the given value (nil keeps it unset).
+func buildAlbZonesRawValueWithZoneStatus(zoneStatus *string) tftypes.Value {
 	attrs := map[string]tftypes.Value{
-		"id":    tftypes.NewValue(tftypes.String, nil),
-		"zones": tftypes.NewValue(tftypes.List{ElementType: albZonesItemType()}, nil),
+		"id":          tftypes.NewValue(tftypes.String, nil),
+		"zone_status": tftypes.NewValue(tftypes.String, zoneStatus),
+		"zones":       tftypes.NewValue(tftypes.List{ElementType: albZonesItemType()}, nil),
 	}
 
 	return tftypes.NewValue(albZonesRootType(), attrs)
@@ -103,6 +110,13 @@ func TestAlbZones_MetadataAndSchema(t *testing.T) {
 
 	assert.True(t, attrs["id"].(schema.StringAttribute).Computed)
 	assert.True(t, attrs["zones"].(schema.ListNestedAttribute).Computed)
+
+	// zone_status is an optional query input used to filter the result.
+	zoneStatusAttr, ok := attrs["zone_status"].(schema.StringAttribute)
+	assert.True(t, ok, "zone_status must be a string attribute")
+	assert.True(t, zoneStatusAttr.Optional)
+	assert.False(t, zoneStatusAttr.Computed)
+	assert.False(t, zoneStatusAttr.Required)
 
 	nested := attrs["zones"].(schema.ListNestedAttribute).NestedObject.Attributes
 	assert.True(t, nested["local_name"].(schema.StringAttribute).Computed)
@@ -229,4 +243,103 @@ func TestAlbZones_ReadApiError(t *testing.T) {
 	ds.Read(context.Background(), req, resp)
 
 	assert.True(t, resp.Diagnostics.HasError(), "expected error diagnostics for API failure")
+}
+
+// albZonesMixedResponse builds a DescribeZonesResponse with two zones in
+// different statuses plus one zone whose status is not returned.
+func albZonesMixedResponse() *albv20251030.DescribeZonesResponse {
+	return &albv20251030.DescribeZonesResponse{Response: &albv20251030.DescribeZonesResponseParams{
+		Zones: []*albv20251030.Zone{
+			{
+				LocalName:  albZonesStr("Guangzhou Zone 3"),
+				ZoneId:     albZonesStr("ap-guangzhou-3"),
+				ZoneStatus: albZonesStr("available"),
+			},
+			{
+				LocalName:  albZonesStr("Guangzhou Zone 4"),
+				ZoneId:     albZonesStr("ap-guangzhou-4"),
+				ZoneStatus: albZonesStr("sold_out"),
+			},
+			{
+				LocalName: albZonesStr("Guangzhou Zone 5"),
+				ZoneId:    albZonesStr("ap-guangzhou-5"),
+			},
+		},
+		RequestId: albZonesStr("fake-request-id"),
+	}}
+}
+
+// readAlbZonesWithZoneStatus runs Read with the optional zone_status filter and
+// returns the resulting zone items.
+func readAlbZonesWithZoneStatus(t *testing.T, zoneStatus *string) []svalb.AlbZonesItemModel {
+	t.Helper()
+
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	albClient := &albv20251030.Client{}
+	patches.ApplyMethodReturn(client, "UseAlbV20251030Client", albClient)
+	patches.ApplyMethodFunc(albClient, "DescribeZones", func(request *albv20251030.DescribeZonesRequest) (*albv20251030.DescribeZonesResponse, error) {
+		return albZonesMixedResponse(), nil
+	})
+
+	ds := svalb.NewAlbZonesDataSource().(*svalb.AlbZonesDataSource)
+	setAlbZonesClient(ds, client)
+
+	sch := albZonesSchema(t)
+	raw := buildAlbZonesRawValueWithZoneStatus(zoneStatus)
+	req := newAlbZonesReadRequest(sch, raw)
+	resp := newAlbZonesReadResponse(sch)
+
+	ds.Read(context.Background(), req, resp)
+
+	assert.False(t, resp.Diagnostics.HasError(), "expected no error diagnostics, got: %v", resp.Diagnostics)
+
+	var result svalb.AlbZonesDataSourceModel
+	resp.Diagnostics.Append(resp.State.Get(context.Background(), &result)...)
+	assert.False(t, resp.Diagnostics.HasError())
+
+	assert.False(t, result.Zones.IsNull())
+
+	var items []svalb.AlbZonesItemModel
+	resp.Diagnostics.Append(result.Zones.ElementsAs(context.Background(), &items, false)...)
+	assert.False(t, resp.Diagnostics.HasError())
+
+	return items
+}
+
+// TestAlbZones_ReadZoneStatusFilter covers the optional zone_status filter: only
+// zones whose status matches (case-insensitively) are returned.
+func TestAlbZones_ReadZoneStatusFilter(t *testing.T) {
+	items := readAlbZonesWithZoneStatus(t, albZonesStr("available"))
+
+	assert.Len(t, items, 1)
+	assert.Equal(t, "ap-guangzhou-3", items[0].ZoneId.ValueString())
+	assert.Equal(t, "available", items[0].ZoneStatus.ValueString())
+}
+
+// TestAlbZones_ReadZoneStatusFilterIgnoresCase covers the case-insensitive
+// comparison of the zone_status filter.
+func TestAlbZones_ReadZoneStatusFilterIgnoresCase(t *testing.T) {
+	items := readAlbZonesWithZoneStatus(t, albZonesStr("Sold_Out"))
+
+	assert.Len(t, items, 1)
+	assert.Equal(t, "ap-guangzhou-4", items[0].ZoneId.ValueString())
+}
+
+// TestAlbZones_ReadZoneStatusFilterNoMatch covers a filter that matches no
+// zone: the read succeeds with an empty list.
+func TestAlbZones_ReadZoneStatusFilterNoMatch(t *testing.T) {
+	items := readAlbZonesWithZoneStatus(t, albZonesStr("unavailable"))
+
+	assert.Len(t, items, 0)
+}
+
+// TestAlbZones_ReadZoneStatusUnset covers the default behaviour: without the
+// filter every zone is returned, including one without a status.
+func TestAlbZones_ReadZoneStatusUnset(t *testing.T) {
+	items := readAlbZonesWithZoneStatus(t, nil)
+
+	assert.Len(t, items, 3)
 }

@@ -3,6 +3,7 @@ package alb
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
@@ -31,8 +32,9 @@ type AlbZonesDataSource struct {
 
 // AlbZonesDataSourceModel maps the schema attributes.
 type AlbZonesDataSourceModel struct {
-	Id    types.String `tfsdk:"id"`
-	Zones types.List   `tfsdk:"zones"`
+	Id         types.String `tfsdk:"id"`
+	ZoneStatus types.String `tfsdk:"zone_status"`
+	Zones      types.List   `tfsdk:"zones"`
 }
 
 // AlbZonesItemModel is the element type of zones.
@@ -62,6 +64,11 @@ func (d *AlbZonesDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 			"id": schema.StringAttribute{
 				Computed:    true,
 				Description: "ID of the data source, a random token.",
+			},
+			// ---- Query inputs ----
+			"zone_status": schema.StringAttribute{
+				Optional:    true,
+				Description: "Availability zone status used to filter the returned zones, e.g. `available`. The comparison is case-insensitive. If it is not specified, all availability zones are returned.",
 			},
 			"zones": schema.ListNestedAttribute{
 				Computed:    true,
@@ -109,10 +116,21 @@ func (d *AlbZonesDataSource) Read(ctx context.Context, req datasource.ReadReques
 		return
 	}
 
+	// The API takes no query parameters, so the zone status filter is applied
+	// locally on the full zone list returned by DescribeZones.
+	zoneStatusFilter := ""
+	if !config.ZoneStatus.IsNull() && !config.ZoneStatus.IsUnknown() {
+		zoneStatusFilter = strings.TrimSpace(config.ZoneStatus.ValueString())
+	}
+
 	// An empty result is a genuinely empty list, not a failure.
 	items := make([]AlbZonesItemModel, 0, len(zones))
 	for _, item := range zones {
 		if item == nil {
+			continue
+		}
+
+		if !matchAlbZoneStatus(zoneStatusFilter, item) {
 			continue
 		}
 
@@ -135,4 +153,19 @@ func (d *AlbZonesDataSource) Read(ctx context.Context, req datasource.ReadReques
 	config.Id = types.StringValue(fwHelper.BuildToken())
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &config)...)
+}
+
+// matchAlbZoneStatus reports whether the zone satisfies the requested zone
+// status. An empty filter matches every zone; otherwise the comparison ignores
+// case and a zone without a status never matches.
+func matchAlbZoneStatus(filter string, item *albv20251030.Zone) bool {
+	if filter == "" {
+		return true
+	}
+
+	if item.ZoneStatus == nil {
+		return false
+	}
+
+	return strings.EqualFold(filter, strings.TrimSpace(*item.ZoneStatus))
 }

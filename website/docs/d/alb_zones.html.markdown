@@ -13,8 +13,18 @@ Use this data source to query the availability zone list of the current region.
 
 ## Example Usage
 
+### Query all availability zones
+
 ```hcl
 data "tencentcloud_alb_zones" "example" {
+}
+```
+
+### Query availability zones by status
+
+```hcl
+data "tencentcloud_alb_zones" "example" {
+  zone_status = "available"
 }
 ```
 
@@ -22,7 +32,7 @@ data "tencentcloud_alb_zones" "example" {
 
 The following arguments are supported:
 
-
+* `zone_status` - (Optional, String) Availability zone status used to filter the returned zones, e.g. `available`. The comparison is case-insensitive. If it is not specified, all availability zones are returned.
 
 ## Attributes Reference
 
