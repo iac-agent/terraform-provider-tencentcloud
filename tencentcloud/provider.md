@@ -2916,6 +2916,7 @@ tencentcloud_config_aggregator
 tencentcloud_config_aggregate_compliance_pack
 tencentcloud_config_alarm_policy
 tencentcloud_config_rule
+tencentcloud_config_aggregate_rule
 
 GS
 Data Source
