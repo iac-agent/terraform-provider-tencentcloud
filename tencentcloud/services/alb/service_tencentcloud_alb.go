@@ -117,3 +117,60 @@ func (me *AlbService) DescribeHealthCheckTemplates(ctx context.Context, request 
 
 	return
 }
+
+// DescribeLoadBalancers queries the application load balancer list. The API is
+// token paged (MaxResults + NextToken) with no total-count driven offset, so
+// the paging loop below carries the NextToken returned by each page and stops
+// as soon as the response no longer returns one. The total count stays an
+// internal paging detail and is never returned.
+func (me *AlbService) DescribeLoadBalancers(ctx context.Context, request *albv20251030.DescribeLoadBalancersRequest) (loadBalancers []*albv20251030.LoadBalancer, err error) {
+	var (
+		logId     = tccommon.GetLogId(ctx)
+		response  *albv20251030.DescribeLoadBalancersResponse
+		nextToken *string
+		pageItems []*albv20251030.LoadBalancer
+	)
+
+	loadBalancers = make([]*albv20251030.LoadBalancer, 0)
+
+	for {
+		request.NextToken = nextToken
+
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAlbV20251030Client().DescribeLoadBalancers(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe load balancers failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe load balancers failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.LoadBalancers) < 1 {
+			break
+		}
+
+		pageItems = response.Response.LoadBalancers
+
+		loadBalancers = append(loadBalancers, pageItems...)
+
+		nextToken = response.Response.NextToken
+		if nextToken == nil || *nextToken == "" {
+			break
+		}
+	}
+
+	return
+}
