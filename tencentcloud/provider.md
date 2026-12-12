@@ -2759,6 +2759,7 @@ tencentcloud_cdwpg_userhba
 CSIP
 Resource
 tencentcloud_csip_risk_center
+tencentcloud_csip_risk_scan_cron_config
 
 CDC
 Data Source

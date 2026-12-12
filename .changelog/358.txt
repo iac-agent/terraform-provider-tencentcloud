@@ -1,0 +1,3 @@
+```release-note:new-resource
+tencentcloud_csip_risk_scan_cron_config
+```
