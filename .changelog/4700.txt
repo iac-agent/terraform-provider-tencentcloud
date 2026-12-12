@@ -1,0 +1,3 @@
+```release-note:bug
+resource/tencentcloud_teo_bind_security_template: fix template_id description rendering in docs by removing newline and <li> tags
+```
