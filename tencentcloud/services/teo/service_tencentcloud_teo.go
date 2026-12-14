@@ -4194,3 +4194,54 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) DescribeTeoL4ProxyRules(ctx context.Context, request *teov20220901.DescribeL4ProxyRulesRequest) (rules []*teov20220901.L4ProxyRule, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeL4ProxyRulesResponse
+		offset   = uint64(0)
+		limit    = int64(1000)
+	)
+
+	rules = make([]*teov20220901.L4ProxyRule, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeL4ProxyRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe l4 proxy rules failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe l4 proxy rules failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.L4ProxyRules) < 1 {
+			break
+		}
+
+		rules = append(rules, response.Response.L4ProxyRules...)
+
+		if len(response.Response.L4ProxyRules) < int(limit) {
+			break
+		}
+
+		offset += uint64(limit)
+	}
+
+	return
+}
