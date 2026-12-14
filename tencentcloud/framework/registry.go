@@ -68,6 +68,7 @@ var resourcesMap = map[string]func() resource.Resource{
 // dataSourcesMap maps every framework data source type name to its factory.
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_alb_security_policy_capabilities":       alb.NewAlbSecurityPolicyCapabilitiesDataSource,
+	"tencentcloud_alb_health_check_templates":             alb.NewAlbHealthCheckTemplatesDataSource,
 	"tencentcloud_alb_listeners":                          alb.NewAlbListenersDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_monitor_ext_metric":                     monitor.NewMonitorExtMetricDataSource,
@@ -75,6 +76,10 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_monitor_dispense_region":                monitor.NewMonitorDispenseRegionDataSource,
 	"tencentcloud_makers_deployment_log":                  makers.NewMakersDeploymentLogDataSource,
 	"tencentcloud_makers_deployments":                     makers.NewMakersDeploymentsDataSource,
+	"tencentcloud_teo_ip_group_references_1207":           teo.NewTeoIpGroupReferences1207DataSource,
+	"tencentcloud_teo_prefetch_tasks_1207":                teo.NewTeoPrefetchTasks1207DataSource,
+	"tencentcloud_teo_custom_groups_1207":                 teo.NewTeoCustomGroups1207DataSource,
+	"tencentcloud_teo_realtime_log_delivery_tasks_1208":   teo.NewTeoRealtimeLogDeliveryTasks1208DataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function

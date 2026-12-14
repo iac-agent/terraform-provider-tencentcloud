@@ -59,6 +59,7 @@ The `filters` object supports the following:
 
 In addition to all arguments above, the following attributes are exported:
 
+* `deployments` - Deployment list.
   * `build_cost` - Build cost time, in milliseconds.
   * `code` - Build exit code, 0 means success.
   * `cover_url` - Cover image URL.
@@ -78,7 +79,6 @@ In addition to all arguments above, the following attributes are exported:
   * `status` - Deployment status. Valid values: Success, Failed, Process, Invalid, Pending, Timeout, Cancelled.
   * `used_in_prod` - Whether this is the current production version.
   * `via_meta` - Trigger source. Valid values: Github, ReDeploy, Api, Coding, Gitee, Upload, Gitlab.
-* `deployments` - Deployment list.
 * `total_count` - Total number of deployment records.
 
 

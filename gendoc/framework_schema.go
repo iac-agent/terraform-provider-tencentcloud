@@ -92,10 +92,13 @@ func renderFrameworkSchema(name string, attrs map[string]fwAttrSpec) (arguments,
 				nestedAttrs = append(nestedAttrs, renderNestedExports("", k, a.Nested)...)
 			}
 		case a.Computed:
-			readOnly = append(readOnly, fmt.Sprintf("* `%s` - %s", k, desc))
+			entry := fmt.Sprintf("* `%s` - %s", k, desc)
 			if len(a.Nested) > 0 {
-				readOnly = append(readOnly, renderNestedAttrs(1, a.Nested)...)
+				// Keep the nested bullets attached to their parent so the
+				// alphabetical sort below orders top-level entries only.
+				entry += "\n" + strings.Join(renderNestedAttrs(1, a.Nested), "\n")
 			}
+			readOnly = append(readOnly, entry)
 		}
 	}
 

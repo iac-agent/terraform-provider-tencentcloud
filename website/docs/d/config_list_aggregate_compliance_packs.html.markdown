@@ -50,6 +50,7 @@ The following arguments are supported:
 
 In addition to all arguments above, the following attributes are exported:
 
+* `items` - Compliance pack list.
   * `compliance_pack_id` - Compliance pack ID.
   * `compliance_pack_name` - Compliance pack name.
   * `compliance_result` - Compliance result.
@@ -59,7 +60,6 @@ In addition to all arguments above, the following attributes are exported:
   * `risk_level` - Risk level.
   * `rule_count` - Number of rules in the compliance pack.
   * `status` - Compliance pack status.
-* `items` - Compliance pack list.
 * `total` - Total number of compliance packs.
 
 

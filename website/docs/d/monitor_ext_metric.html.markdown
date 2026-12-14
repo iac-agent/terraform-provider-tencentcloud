@@ -29,13 +29,13 @@ The following arguments are supported:
 
 In addition to all arguments above, the following attributes are exported:
 
+* `ext_metric_list` - List of external metrics under the namespace.
   * `cn_meaning` - Chinese meaning of the metric. This field may return null, which means no valid value is available.
   * `dimension_flag` - Whether external dimensions are configured.
   * `en_meaning` - English meaning of the metric. This field may return null, which means no valid value is available.
   * `metric_c_name` - Chinese metric name. This field may return null, which means no valid value is available.
   * `metric_name` - Metric name. This field may return null, which means no valid value is available.
   * `unit` - Metric unit. This field may return null, which means no valid value is available.
-* `ext_metric_list` - List of external metrics under the namespace.
 * `id` - ID of the data source, a random token.
 
 
