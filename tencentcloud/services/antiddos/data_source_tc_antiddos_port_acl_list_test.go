@@ -87,7 +87,7 @@ func newAntiddosPortAclListReadRequest(t *testing.T, instanceId string, ip strin
 		"filter_ip":          ipValue,
 		// Computed attributes are null in the config object, exactly like
 		// Terraform provides it at read time.
-		"total":    tftypes.NewValue(tftypes.Number, nil),
+		"total": tftypes.NewValue(tftypes.Number, nil),
 		"acl_list": tftypes.NewValue(tftypes.List{ElementType: tftypes.Object{AttributeTypes: map[string]tftypes.Type{
 			"acl_config": tftypes.List{ElementType: tftypes.Object{AttributeTypes: map[string]tftypes.Type{
 				"forward_protocol": tftypes.String,
