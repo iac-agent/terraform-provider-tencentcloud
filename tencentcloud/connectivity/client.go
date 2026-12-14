@@ -27,6 +27,7 @@ import (
 	agsv20250920 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/ags/v20250920"
 	alb "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/alb/v20251030"
 	antiddos "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20200309"
+	antiddosv20200309 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20200309"
 	antiddosv20250903 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/antiddos/v20250903"
 	api "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/api/v20201106"
 	apigateway "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/apigateway/v20180808"
@@ -200,6 +201,7 @@ type TencentCloudClient struct {
 	privateDnsConn        *privatedns.Client
 	antiddosConn          *antiddos.Client
 	albV20251030Conn      *alb.Client
+	antiddosV20200309Conn *antiddosv20200309.Client
 	antiddosV20250903Conn *antiddosv20250903.Client
 	domainConn            *domain.Client
 	lighthouseConn        *lighthouse.Client
@@ -1312,6 +1314,19 @@ func (me *TencentCloudClient) UseAlbV20251030Client() *alb.Client {
 	me.albV20251030Conn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.albV20251030Conn
+}
+
+// UseAntiddosV20200309Client returns antiddos v20200309 client for service
+func (me *TencentCloudClient) UseAntiddosV20200309Client() *antiddosv20200309.Client {
+	if me.antiddosV20200309Conn != nil {
+		return me.antiddosV20200309Conn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.antiddosV20200309Conn, _ = antiddosv20200309.NewClient(me.Credential, me.Region, cpf)
+	me.antiddosV20200309Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.antiddosV20200309Conn
 }
 
 // UseAntiddosV20250903Client returns antiddos v20250903 client for service

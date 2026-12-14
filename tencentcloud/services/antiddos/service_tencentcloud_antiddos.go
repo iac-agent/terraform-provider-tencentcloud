@@ -2673,3 +2673,59 @@ func (me *AntiddosService) DescribeAntiddosDDoSBlockRecordsByFilter(ctx context.
 
 	return
 }
+
+// DescribeAntiddosPortAclListByFilter queries the port ACL policy list. The
+// API is paged with Offset/Limit, so the paging loop is built in here and the
+// total count stays an internal paging detail. The existing
+// DescribeListPortAclList method uses the legacy loose-parameter signature and
+// is kept untouched for backward compatibility.
+func (me *AntiddosService) DescribeAntiddosPortAclListByFilter(ctx context.Context, request *antiddos.DescribeListPortAclListRequest) (aclList []*antiddos.AclConfigRelation, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *antiddos.DescribeListPortAclListResponse
+		offset   = uint64(0)
+		limit    = uint64(100)
+	)
+
+	aclList = make([]*antiddos.AclConfigRelation, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseAntiddosV20200309Client().DescribeListPortAclList(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe antiddos port acl list failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe antiddos port acl list failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.AclList) < 1 {
+			break
+		}
+
+		aclList = append(aclList, response.Response.AclList...)
+
+		if uint64(len(response.Response.AclList)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
