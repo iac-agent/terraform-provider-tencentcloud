@@ -1,0 +1,468 @@
+package teo_test
+
+import (
+	"context"
+	"fmt"
+	"testing"
+
+	"github.com/agiledragon/gomonkey/v2"
+	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/types/basetypes"
+	"github.com/hashicorp/terraform-plugin-go/tftypes"
+	"github.com/stretchr/testify/assert"
+	teov20220901 "github.com/tencentcloud/tencentcloud-sdk-go/tencentcloud/teo/v20220901"
+
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/connectivity"
+	"github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/internal/sharedmeta"
+	svteo "github.com/tencentcloudstack/terraform-provider-tencentcloud/tencentcloud/services/teo"
+)
+
+func teoL4ProxyRulesStr(s string) *string    { return &s }
+func teoL4ProxyRulesUint64(v uint64) *uint64 { return &v }
+
+// teoL4ProxyRulesSchema returns the framework data source schema used to
+// build the raw config/state value.
+func teoL4ProxyRulesSchema(t *testing.T) schema.Schema {
+	d := svteo.NewTeoL4ProxyRulesDataSource()
+	resp := &datasource.SchemaResponse{}
+	d.Schema(context.Background(), datasource.SchemaRequest{}, resp)
+	if resp.Diagnostics.HasError() {
+		t.Fatalf("failed to build data source schema: %v", resp.Diagnostics)
+	}
+
+	return resp.Schema
+}
+
+// teoL4ProxyRulesFilterType builds the tftypes.Object type for a filters
+// element.
+func teoL4ProxyRulesFilterType() tftypes.Object {
+	return tftypes.Object{
+		AttributeTypes: map[string]tftypes.Type{
+			"name":   tftypes.String,
+			"values": tftypes.List{ElementType: tftypes.String},
+		},
+	}
+}
+
+// teoL4ProxyRulesRemoteAuthType builds the tftypes.Object type for
+// remote_auth.
+func teoL4ProxyRulesRemoteAuthType() tftypes.Object {
+	return tftypes.Object{
+		AttributeTypes: map[string]tftypes.Type{
+			"switch":                 tftypes.String,
+			"address":                tftypes.String,
+			"server_faulty_behavior": tftypes.String,
+		},
+	}
+}
+
+// teoL4ProxyRulesRuleType builds the tftypes.Object type for a l4_proxy_rules
+// element.
+func teoL4ProxyRulesRuleType() tftypes.Object {
+	return tftypes.Object{
+		AttributeTypes: map[string]tftypes.Type{
+			"rule_id":                     tftypes.String,
+			"protocol":                    tftypes.String,
+			"port_range":                  tftypes.List{ElementType: tftypes.String},
+			"origin_type":                 tftypes.String,
+			"origin_value":                tftypes.List{ElementType: tftypes.String},
+			"origin_port_range":           tftypes.String,
+			"client_ip_pass_through_mode": tftypes.String,
+			"session_persist":             tftypes.String,
+			"session_persist_time":        tftypes.Number,
+			"rule_tag":                    tftypes.String,
+			"status":                      tftypes.String,
+			"bu_id":                       tftypes.String,
+			"remote_auth":                 teoL4ProxyRulesRemoteAuthType(),
+		},
+	}
+}
+
+// teoL4ProxyRulesRootType builds the tftypes.Object type for the data source
+// root, mirroring every schema attribute.
+func teoL4ProxyRulesRootType() tftypes.Object {
+	return tftypes.Object{
+		AttributeTypes: map[string]tftypes.Type{
+			"id":             tftypes.String,
+			"zone_id":        tftypes.String,
+			"proxy_id":       tftypes.String,
+			"filters":        tftypes.List{ElementType: teoL4ProxyRulesFilterType()},
+			"l4_proxy_rules": tftypes.List{ElementType: teoL4ProxyRulesRuleType()},
+		},
+	}
+}
+
+// teoL4ProxyRulesFilterValue builds a raw filters element value.
+func teoL4ProxyRulesFilterValue(name string, values []string) tftypes.Value {
+	vals := make([]tftypes.Value, 0, len(values))
+	for _, v := range values {
+		vals = append(vals, tftypes.NewValue(tftypes.String, v))
+	}
+
+	return tftypes.NewValue(teoL4ProxyRulesFilterType(), map[string]tftypes.Value{
+		"name":   tftypes.NewValue(tftypes.String, name),
+		"values": tftypes.NewValue(tftypes.List{ElementType: tftypes.String}, vals),
+	})
+}
+
+// buildTeoL4ProxyRulesRawValue builds the raw config value with the given
+// query inputs; every other attribute is unset (nil).
+func buildTeoL4ProxyRulesRawValue(zoneId, proxyId string, filters []tftypes.Value) tftypes.Value {
+	var filtersValue tftypes.Value
+	if filters == nil {
+		filtersValue = tftypes.NewValue(tftypes.List{ElementType: teoL4ProxyRulesFilterType()}, nil)
+	} else {
+		filtersValue = tftypes.NewValue(tftypes.List{ElementType: teoL4ProxyRulesFilterType()}, filters)
+	}
+
+	attrs := map[string]tftypes.Value{
+		"id":             tftypes.NewValue(tftypes.String, nil),
+		"zone_id":        tftypes.NewValue(tftypes.String, zoneId),
+		"proxy_id":       tftypes.NewValue(tftypes.String, proxyId),
+		"filters":        filtersValue,
+		"l4_proxy_rules": tftypes.NewValue(tftypes.List{ElementType: teoL4ProxyRulesRuleType()}, nil),
+	}
+
+	return tftypes.NewValue(teoL4ProxyRulesRootType(), attrs)
+}
+
+// setTeoL4ProxyRulesClient injects a mock connectivity client into the data
+// source instance via the Configure method.
+func setTeoL4ProxyRulesClient(d *svteo.TeoL4ProxyRulesDataSource, client *connectivity.TencentCloudClient) {
+	meta := &sharedmeta.ProviderMeta{Client: client}
+	configureReq := datasource.ConfigureRequest{ProviderData: meta}
+	configureResp := &datasource.ConfigureResponse{}
+	d.Configure(context.Background(), configureReq, configureResp)
+}
+
+func newTeoL4ProxyRulesReadRequest(sch schema.Schema, raw tftypes.Value) datasource.ReadRequest {
+	req := datasource.ReadRequest{}
+	req.Config.Raw = raw
+	req.Config.Schema = sch
+
+	return req
+}
+
+func newTeoL4ProxyRulesReadResponse(sch schema.Schema) *datasource.ReadResponse {
+	resp := &datasource.ReadResponse{}
+	resp.State.Schema = sch
+
+	return resp
+}
+
+// go test ./tencentcloud/services/teo/ -run "TestTeoL4ProxyRules" -v -count=1 -gcflags="all=-l"
+
+// TestTeoL4ProxyRules_MetadataAndSchema validates metadata and schema
+// definition.
+func TestTeoL4ProxyRules_MetadataAndSchema(t *testing.T) {
+	d := svteo.NewTeoL4ProxyRulesDataSource()
+
+	metaResp := &datasource.MetadataResponse{}
+	d.Metadata(context.Background(), datasource.MetadataRequest{}, metaResp)
+	assert.Equal(t, "tencentcloud_teo_l4_proxy_rules", metaResp.TypeName)
+
+	sch := teoL4ProxyRulesSchema(t)
+	attrs := sch.Attributes
+
+	assert.True(t, attrs["id"].(schema.StringAttribute).Computed)
+	assert.True(t, attrs["zone_id"].(schema.StringAttribute).Required)
+	assert.True(t, attrs["proxy_id"].(schema.StringAttribute).Required)
+
+	filters := attrs["filters"].(schema.ListNestedAttribute)
+	assert.True(t, filters.Optional)
+	assert.True(t, filters.NestedObject.Attributes["name"].(schema.StringAttribute).Required)
+	assert.True(t, filters.NestedObject.Attributes["values"].(schema.ListAttribute).Required)
+
+	rules := attrs["l4_proxy_rules"].(schema.ListNestedAttribute)
+	assert.True(t, rules.Computed)
+	assert.True(t, rules.NestedObject.Attributes["rule_id"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["protocol"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["port_range"].(schema.ListAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["origin_type"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["origin_value"].(schema.ListAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["origin_port_range"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["client_ip_pass_through_mode"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["session_persist"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["session_persist_time"].(schema.Int64Attribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["rule_tag"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["status"].(schema.StringAttribute).Computed)
+	assert.True(t, rules.NestedObject.Attributes["bu_id"].(schema.StringAttribute).Computed)
+
+	remoteAuth := rules.NestedObject.Attributes["remote_auth"].(schema.SingleNestedAttribute)
+	assert.True(t, remoteAuth.Computed)
+	assert.True(t, remoteAuth.Attributes["switch"].(schema.StringAttribute).Computed)
+	assert.True(t, remoteAuth.Attributes["address"].(schema.StringAttribute).Computed)
+	assert.True(t, remoteAuth.Attributes["server_faulty_behavior"].(schema.StringAttribute).Computed)
+
+	// Paging knobs and total-count aggregates are never exposed.
+	assert.NotContains(t, attrs, "limit")
+	assert.NotContains(t, attrs, "offset")
+	assert.NotContains(t, attrs, "total_count")
+}
+
+// TestTeoL4ProxyRules_ReadBasic tests a successful read with one rule and
+// asserts every leaf field is read back.
+func TestTeoL4ProxyRules_ReadBasic(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(client, "UseTeoV20220901Client", teoClient)
+	patches.ApplyMethodFunc(teoClient, "DescribeL4ProxyRules", func(request *teov20220901.DescribeL4ProxyRulesRequest) (*teov20220901.DescribeL4ProxyRulesResponse, error) {
+		if request.ZoneId == nil || *request.ZoneId != "zone-12345678" {
+			t.Errorf("expected zone id to be passed to the API request, got %v", request.ZoneId)
+		}
+
+		if request.ProxyId == nil || *request.ProxyId != "proxy-12345678" {
+			t.Errorf("expected proxy id to be passed to the API request, got %v", request.ProxyId)
+		}
+
+		if len(request.Filters) != 1 {
+			t.Fatalf("expected one filter to be passed to the API request, got %v", request.Filters)
+		}
+
+		if request.Filters[0].Name == nil || *request.Filters[0].Name != "rule-id" {
+			t.Errorf("expected filter name to be passed to the API request, got %v", request.Filters[0].Name)
+		}
+
+		if len(request.Filters[0].Values) != 1 || request.Filters[0].Values[0] == nil || *request.Filters[0].Values[0] != "rule-31vv7qig0vjy" {
+			t.Errorf("expected filter values to be passed to the API request, got %v", request.Filters[0].Values)
+		}
+
+		return &teov20220901.DescribeL4ProxyRulesResponse{Response: &teov20220901.DescribeL4ProxyRulesResponseParams{
+			TotalCount: teoL4ProxyRulesUint64(1),
+			L4ProxyRules: []*teov20220901.L4ProxyRule{
+				{
+					RuleId:                  teoL4ProxyRulesStr("rule-31vv7qig0vjy"),
+					Protocol:                teoL4ProxyRulesStr("TCP"),
+					PortRange:               []*string{teoL4ProxyRulesStr("80"), teoL4ProxyRulesStr("81-85")},
+					OriginType:              teoL4ProxyRulesStr("IP_DOMAIN"),
+					OriginValue:             []*string{teoL4ProxyRulesStr("8.8.8.8")},
+					OriginPortRange:         teoL4ProxyRulesStr("80-85"),
+					ClientIPPassThroughMode: teoL4ProxyRulesStr("OFF"),
+					SessionPersist:          teoL4ProxyRulesStr("on"),
+					SessionPersistTime:      teoL4ProxyRulesUint64(3600),
+					RuleTag:                 teoL4ProxyRulesStr("tf-example-tag"),
+					Status:                  teoL4ProxyRulesStr("online"),
+					BuId:                    teoL4ProxyRulesStr("bu-12345"),
+					RemoteAuth: &teov20220901.L4ProxyRemoteAuth{
+						Switch:               teoL4ProxyRulesStr("on"),
+						Address:              teoL4ProxyRulesStr("example.auth.com:8888"),
+						ServerFaultyBehavior: teoL4ProxyRulesStr("reject"),
+					},
+				},
+			},
+			RequestId: teoL4ProxyRulesStr("fake-request-id"),
+		}}, nil
+	})
+
+	ds := svteo.NewTeoL4ProxyRulesDataSource().(*svteo.TeoL4ProxyRulesDataSource)
+	setTeoL4ProxyRulesClient(ds, client)
+
+	sch := teoL4ProxyRulesSchema(t)
+	raw := buildTeoL4ProxyRulesRawValue("zone-12345678", "proxy-12345678", []tftypes.Value{
+		teoL4ProxyRulesFilterValue("rule-id", []string{"rule-31vv7qig0vjy"}),
+	})
+	req := newTeoL4ProxyRulesReadRequest(sch, raw)
+	resp := newTeoL4ProxyRulesReadResponse(sch)
+
+	ds.Read(context.Background(), req, resp)
+
+	assert.False(t, resp.Diagnostics.HasError(), "expected no error diagnostics, got: %v", resp.Diagnostics)
+
+	var result svteo.TeoL4ProxyRulesDataSourceModel
+	resp.Diagnostics.Append(resp.State.Get(context.Background(), &result)...)
+	assert.False(t, resp.Diagnostics.HasError())
+
+	// The state id is a random token.
+	assert.NotEmpty(t, result.Id.ValueString())
+	assert.False(t, result.L4ProxyRules.IsNull())
+
+	var items []svteo.TeoL4ProxyRulesRuleModel
+	resp.Diagnostics.Append(result.L4ProxyRules.ElementsAs(context.Background(), &items, false)...)
+	assert.False(t, resp.Diagnostics.HasError())
+	assert.Len(t, items, 1)
+
+	assert.Equal(t, "rule-31vv7qig0vjy", items[0].RuleId.ValueString())
+	assert.Equal(t, "TCP", items[0].Protocol.ValueString())
+	assert.Equal(t, "IP_DOMAIN", items[0].OriginType.ValueString())
+	assert.Equal(t, "80-85", items[0].OriginPortRange.ValueString())
+	assert.Equal(t, "OFF", items[0].ClientIPPassThroughMode.ValueString())
+	assert.Equal(t, "on", items[0].SessionPersist.ValueString())
+	assert.Equal(t, int64(3600), items[0].SessionPersistTime.ValueInt64())
+	assert.Equal(t, "tf-example-tag", items[0].RuleTag.ValueString())
+	assert.Equal(t, "online", items[0].Status.ValueString())
+	assert.Equal(t, "bu-12345", items[0].BuId.ValueString())
+
+	var portRanges []string
+	resp.Diagnostics.Append(items[0].PortRange.ElementsAs(context.Background(), &portRanges, false)...)
+	assert.False(t, resp.Diagnostics.HasError())
+	assert.Equal(t, []string{"80", "81-85"}, portRanges)
+
+	var originValues []string
+	resp.Diagnostics.Append(items[0].OriginValue.ElementsAs(context.Background(), &originValues, false)...)
+	assert.False(t, resp.Diagnostics.HasError())
+	assert.Equal(t, []string{"8.8.8.8"}, originValues)
+
+	assert.False(t, items[0].RemoteAuth.IsNull())
+	var remoteAuth svteo.TeoL4ProxyRulesRemoteAuthModel
+	resp.Diagnostics.Append(items[0].RemoteAuth.As(context.Background(), &remoteAuth, basetypes.ObjectAsOptions{})...)
+	assert.False(t, resp.Diagnostics.HasError())
+	assert.Equal(t, "on", remoteAuth.Switch.ValueString())
+	assert.Equal(t, "example.auth.com:8888", remoteAuth.Address.ValueString())
+	assert.Equal(t, "reject", remoteAuth.ServerFaultyBehavior.ValueString())
+}
+
+// TestTeoL4ProxyRules_ReadEmpty covers an empty result: a legitimate answer,
+// not a failure — the data source must succeed with an empty list.
+func TestTeoL4ProxyRules_ReadEmpty(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(client, "UseTeoV20220901Client", teoClient)
+	patches.ApplyMethodFunc(teoClient, "DescribeL4ProxyRules", func(request *teov20220901.DescribeL4ProxyRulesRequest) (*teov20220901.DescribeL4ProxyRulesResponse, error) {
+		return &teov20220901.DescribeL4ProxyRulesResponse{Response: &teov20220901.DescribeL4ProxyRulesResponseParams{}}, nil
+	})
+
+	ds := svteo.NewTeoL4ProxyRulesDataSource().(*svteo.TeoL4ProxyRulesDataSource)
+	setTeoL4ProxyRulesClient(ds, client)
+
+	sch := teoL4ProxyRulesSchema(t)
+	raw := buildTeoL4ProxyRulesRawValue("zone-12345678", "proxy-12345678", nil)
+	req := newTeoL4ProxyRulesReadRequest(sch, raw)
+	resp := newTeoL4ProxyRulesReadResponse(sch)
+
+	ds.Read(context.Background(), req, resp)
+
+	assert.False(t, resp.Diagnostics.HasError(), "expected no error diagnostics, got: %v", resp.Diagnostics)
+
+	var result svteo.TeoL4ProxyRulesDataSourceModel
+	resp.Diagnostics.Append(resp.State.Get(context.Background(), &result)...)
+	assert.False(t, resp.Diagnostics.HasError())
+
+	assert.False(t, result.L4ProxyRules.IsNull())
+
+	var items []svteo.TeoL4ProxyRulesRuleModel
+	resp.Diagnostics.Append(result.L4ProxyRules.ElementsAs(context.Background(), &items, false)...)
+	assert.False(t, resp.Diagnostics.HasError())
+	assert.Len(t, items, 0)
+}
+
+// TestTeoL4ProxyRules_ReadApiError covers an API-level failure: the error must
+// surface through diagnostics instead of silently persisting empty state.
+func TestTeoL4ProxyRules_ReadApiError(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(client, "UseTeoV20220901Client", teoClient)
+	patches.ApplyMethodFunc(teoClient, "DescribeL4ProxyRules", func(request *teov20220901.DescribeL4ProxyRulesRequest) (*teov20220901.DescribeL4ProxyRulesResponse, error) {
+		return nil, fmt.Errorf("mocked API error")
+	})
+
+	ds := svteo.NewTeoL4ProxyRulesDataSource().(*svteo.TeoL4ProxyRulesDataSource)
+	setTeoL4ProxyRulesClient(ds, client)
+
+	sch := teoL4ProxyRulesSchema(t)
+	raw := buildTeoL4ProxyRulesRawValue("zone-12345678", "proxy-12345678", nil)
+	req := newTeoL4ProxyRulesReadRequest(sch, raw)
+	resp := newTeoL4ProxyRulesReadResponse(sch)
+
+	ds.Read(context.Background(), req, resp)
+
+	assert.True(t, resp.Diagnostics.HasError(), "expected error diagnostics for API failure")
+}
+
+// TestTeoL4ProxyRulesService_ReadAllPages verifies that the service layer loops
+// through every page and returns the complete set (the total count stays
+// internal).
+func TestTeoL4ProxyRulesService_ReadAllPages(t *testing.T) {
+	patches := gomonkey.NewPatches()
+	defer patches.Reset()
+
+	client := &connectivity.TencentCloudClient{}
+	teoClient := &teov20220901.Client{}
+	patches.ApplyMethodReturn(client, "UseTeoV20220901Client", teoClient)
+
+	callCount := 0
+	patches.ApplyMethodFunc(teoClient, "DescribeL4ProxyRules", func(request *teov20220901.DescribeL4ProxyRulesRequest) (*teov20220901.DescribeL4ProxyRulesResponse, error) {
+		callCount++
+
+		if request.Limit == nil || *request.Limit != 100 {
+			t.Errorf("expected Limit 100 on call %d, got %v", callCount, request.Limit)
+		}
+
+		var offset uint64
+		if request.Offset != nil {
+			offset = *request.Offset
+		}
+
+		switch callCount {
+		case 1:
+			if offset != 0 {
+				t.Errorf("expected offset 0 on first call, got %d", offset)
+			}
+
+			rules := make([]*teov20220901.L4ProxyRule, 0, 100)
+			for i := 0; i < 100; i++ {
+				rules = append(rules, &teov20220901.L4ProxyRule{
+					RuleId: teoL4ProxyRulesStr(fmt.Sprintf("rule-page1-%d", i)),
+					Status: teoL4ProxyRulesStr("online"),
+				})
+			}
+
+			return &teov20220901.DescribeL4ProxyRulesResponse{Response: &teov20220901.DescribeL4ProxyRulesResponseParams{
+				TotalCount:   teoL4ProxyRulesUint64(101),
+				L4ProxyRules: rules,
+				RequestId:    teoL4ProxyRulesStr("fake-request-id"),
+			}}, nil
+		case 2:
+			if offset != 100 {
+				t.Errorf("expected offset 100 on second call, got %d", offset)
+			}
+
+			return &teov20220901.DescribeL4ProxyRulesResponse{Response: &teov20220901.DescribeL4ProxyRulesResponseParams{
+				TotalCount: teoL4ProxyRulesUint64(101),
+				L4ProxyRules: []*teov20220901.L4ProxyRule{
+					{RuleId: teoL4ProxyRulesStr("rule-page2-0"), Status: teoL4ProxyRulesStr("offline")},
+				},
+				RequestId: teoL4ProxyRulesStr("fake-request-id"),
+			}}, nil
+		default:
+			t.Errorf("unexpected extra API call %d", callCount)
+
+			return &teov20220901.DescribeL4ProxyRulesResponse{}, nil
+		}
+	})
+
+	service := svteo.NewTeoService(client)
+	describeL4ProxyRulesRequest := teov20220901.NewDescribeL4ProxyRulesRequest()
+	describeL4ProxyRulesRequest.ZoneId = teoL4ProxyRulesStr("zone-12345678")
+	describeL4ProxyRulesRequest.ProxyId = teoL4ProxyRulesStr("proxy-12345678")
+
+	rules, err := service.DescribeTeoL4ProxyRules(context.Background(), describeL4ProxyRulesRequest)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	if callCount != 2 {
+		t.Errorf("expected 2 API calls, got %d", callCount)
+	}
+
+	if len(rules) != 101 {
+		t.Fatalf("expected 101 rules across pages, got %d", len(rules))
+	}
+
+	if rules[0].RuleId == nil || *rules[0].RuleId != "rule-page1-0" {
+		t.Errorf("unexpected first rule id: %v", rules[0].RuleId)
+	}
+
+	if rules[100].RuleId == nil || *rules[100].RuleId != "rule-page2-0" {
+		t.Errorf("unexpected last rule id: %v", rules[100].RuleId)
+	}
+}
