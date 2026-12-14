@@ -79,6 +79,7 @@ var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_teo_prefetch_tasks_1207":                teo.NewTeoPrefetchTasks1207DataSource,
 	"tencentcloud_teo_custom_groups_1207":                 teo.NewTeoCustomGroups1207DataSource,
 	"tencentcloud_teo_realtime_log_delivery_tasks_1208":   teo.NewTeoRealtimeLogDeliveryTasks1208DataSource,
+	"tencentcloud_teo_custom_error_pages_1214":            teo.NewTeoCustomErrorPages1214DataSource,
 }
 
 // functionsMap maps every framework function name to its factory. Function

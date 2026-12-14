@@ -4194,3 +4194,54 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) DescribeTeoCustomErrorPages(ctx context.Context, request *teov20220901.DescribeCustomErrorPagesRequest) (errorPages []*teov20220901.CustomErrorPage, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeCustomErrorPagesResponse
+		offset   = uint64(0)
+		limit    = uint64(100)
+	)
+
+	errorPages = make([]*teov20220901.CustomErrorPage, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeCustomErrorPages(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe custom error pages failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe custom error pages failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.ErrorPages) < 1 {
+			break
+		}
+
+		errorPages = append(errorPages, response.Response.ErrorPages...)
+
+		if uint64(len(response.Response.ErrorPages)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
