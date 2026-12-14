@@ -241,6 +241,60 @@ func (me *AntiddosService) DescribeListPortAclList(ctx context.Context, instance
 	}
 }
 
+// DescribeListPortAclListByFilter queries the port ACL strategy list with the
+// optional IP filter and returns every page together with the total count
+// reported by the API. An empty AclList is a valid result, while a nil
+// response is reported as an error so callers never mistake a failed call for
+// an empty result.
+func (me *AntiddosService) DescribeListPortAclListByFilter(ctx context.Context, instanceId string, ip string) (result []*antiddos.AclConfigRelation, total uint64, errRet error) {
+	logId := tccommon.GetLogId(ctx)
+	// DescribeListPortAclList caps Limit at 100; walk every page so the caller
+	// never sees a silently truncated rule list.
+	const limit uint64 = 100
+	var offset uint64 = 0
+	request := antiddos.NewDescribeListPortAclListRequest()
+	request.FilterInstanceId = helper.String(instanceId)
+	if ip != "" {
+		request.FilterIp = helper.String(ip)
+	}
+	request.Limit = helper.Uint64(limit)
+
+	defer func() {
+		if errRet != nil {
+			log.Printf("[CRITAL]%s api[%s] fail, request body [%s], reason[%s]\n", logId, request.GetAction(), request.ToJsonString(), errRet.Error())
+		}
+	}()
+
+	for {
+		request.Offset = helper.Uint64(offset)
+		ratelimit.Check(request.GetAction())
+		response, err := me.client.UseAntiddosClient().DescribeListPortAclList(request)
+		if err != nil {
+			errRet = err
+			return
+		}
+		if response == nil || response.Response == nil {
+			errRet = fmt.Errorf("DescribeListPortAclList returned an empty response")
+			return
+		}
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), response.ToJsonString())
+
+		if response.Response.Total != nil {
+			total = *response.Response.Total
+		}
+		aclList := response.Response.AclList
+		result = append(result, aclList...)
+
+		if len(aclList) < int(limit) {
+			return
+		}
+		offset += limit
+		if total > 0 && offset >= total {
+			return
+		}
+	}
+}
+
 func (me *AntiddosService) DescribeListProtocolBlockConfig(ctx context.Context, instanceId string) (result antiddos.ProtocolBlockRelation, err error) {
 	logId := tccommon.GetLogId(ctx)
 	request := antiddos.NewDescribeListProtocolBlockConfigRequest()
