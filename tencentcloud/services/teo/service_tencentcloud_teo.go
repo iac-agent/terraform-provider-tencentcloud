@@ -4194,3 +4194,54 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) DescribeTeoOriginGroup1215(ctx context.Context, request *teov20220901.DescribeOriginGroupRequest) (originGroups []*teov20220901.OriginGroup, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeOriginGroupResponse
+		offset   = uint64(0)
+		limit    = uint64(100)
+	)
+
+	originGroups = make([]*teov20220901.OriginGroup, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeOriginGroup(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe origin groups failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe origin groups failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.OriginGroups) < 1 {
+			break
+		}
+
+		originGroups = append(originGroups, response.Response.OriginGroups...)
+
+		if len(response.Response.OriginGroups) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
