@@ -71,6 +71,7 @@ tencentcloud_antiddos_list_listener
 tencentcloud_antiddos_overview_attack_trend
 tencentcloud_antiddos_bgp_instances
 tencentcloud_antiddos_ddos_block_records
+tencentcloud_antiddos_port_acl_list
 
 Resource
 tencentcloud_antiddos_bgp_instance
