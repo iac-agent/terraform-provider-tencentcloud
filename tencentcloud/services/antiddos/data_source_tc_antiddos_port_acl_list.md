@@ -1,0 +1,10 @@
+Use this data source to query the port ACL policy list of an Anti-DDoS instance.
+
+Example Usage
+
+```hcl
+data "tencentcloud_antiddos_port_acl_list" "example" {
+  filter_instance_id = "bgpip-0000011x"
+  filter_ip          = "1.1.1.1"
+}
+```

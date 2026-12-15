@@ -199,6 +199,7 @@ type TencentCloudClient struct {
 	dnsPodIntlConn        *dnspodintl.Client
 	privateDnsConn        *privatedns.Client
 	antiddosConn          *antiddos.Client
+	antiddosV20200309Conn *antiddos.Client
 	albV20251030Conn      *alb.Client
 	antiddosV20250903Conn *antiddosv20250903.Client
 	domainConn            *domain.Client
@@ -1299,6 +1300,19 @@ func (me *TencentCloudClient) UseAntiddosClient() *antiddos.Client {
 	me.antiddosConn.WithHttpTransport(&LogRoundTripper{})
 
 	return me.antiddosConn
+}
+
+// UseAntiddosV20200309Client returns antiddos v20200309 client for service
+func (me *TencentCloudClient) UseAntiddosV20200309Client() *antiddos.Client {
+	if me.antiddosV20200309Conn != nil {
+		return me.antiddosV20200309Conn
+	}
+
+	cpf := me.NewClientProfile(300)
+	me.antiddosV20200309Conn, _ = antiddos.NewClient(me.Credential, me.Region, cpf)
+	me.antiddosV20200309Conn.WithHttpTransport(&LogRoundTripper{})
+
+	return me.antiddosV20200309Conn
 }
 
 // UseAlbV20251030Client returns alb v20251030 client for service
