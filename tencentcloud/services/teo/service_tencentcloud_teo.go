@@ -4194,3 +4194,54 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) DescribeTeoMultiPathGateways(ctx context.Context, request *teov20220901.DescribeMultiPathGatewaysRequest) (gateways []*teov20220901.MultiPathGateway, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeMultiPathGatewaysResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	gateways = make([]*teov20220901.MultiPathGateway, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeMultiPathGateways(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe multi-path gateways failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe multi-path gateways failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Gateways) < 1 {
+			break
+		}
+
+		gateways = append(gateways, response.Response.Gateways...)
+
+		if len(response.Response.Gateways) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
