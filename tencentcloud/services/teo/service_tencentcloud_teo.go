@@ -4194,3 +4194,54 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) DescribeTeoL7AccRules(ctx context.Context, request *teov20220901.DescribeL7AccRulesRequest) (rules []*teov20220901.RuleEngineItem, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeL7AccRulesResponse
+		offset   = int64(0)
+		limit    = int64(1000)
+	)
+
+	rules = make([]*teov20220901.RuleEngineItem, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeL7AccRules(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe l7 acc rules failed, Response is nil."))
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe l7 acc rules failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Rules) < 1 {
+			break
+		}
+
+		rules = append(rules, response.Response.Rules...)
+
+		if len(response.Response.Rules) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
