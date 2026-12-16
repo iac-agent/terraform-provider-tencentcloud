@@ -4194,3 +4194,54 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) DescribeTeoFunctionReplicas(ctx context.Context, request *teov20220901.DescribeFunctionReplicasRequest) (replicas []*teov20220901.FunctionReplica, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeFunctionReplicasResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	replicas = make([]*teov20220901.FunctionReplica, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeFunctionReplicas(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe function replicas failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe function replicas failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.FunctionReplicas) < 1 {
+			break
+		}
+
+		replicas = append(replicas, response.Response.FunctionReplicas...)
+
+		if len(response.Response.FunctionReplicas) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
