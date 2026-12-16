@@ -1688,6 +1688,7 @@ tencentcloud_teo_ip_group_references_1207
 tencentcloud_teo_prefetch_tasks_1207
 tencentcloud_teo_custom_groups_1207
 tencentcloud_teo_realtime_log_delivery_tasks_1208
+tencentcloud_teo_alias_domains_1216_01
 
 Resource
 tencentcloud_teo_zone
