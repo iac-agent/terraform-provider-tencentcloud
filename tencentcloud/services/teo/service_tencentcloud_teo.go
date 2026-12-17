@@ -4194,3 +4194,144 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) CreateTeoFunction(ctx context.Context, request *teov20220901.CreateFunctionRequest) (functionId string, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.CreateFunctionResponse
+	)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().CreateFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create function failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s create teo function failed, reason:%+v", logId, errRet)
+		return
+	}
+
+	if response.Response.FunctionId == nil || *response.Response.FunctionId == "" {
+		errRet = fmt.Errorf("api %s returns empty function id", request.GetAction())
+		return
+	}
+
+	functionId = *response.Response.FunctionId
+
+	return
+}
+
+func (me *TeoService) DescribeTeoFunctions(ctx context.Context, request *teov20220901.DescribeFunctionsRequest) (functions []*teov20220901.Function, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeFunctionsResponse
+		offset   = int64(0)
+		limit    = int64(200)
+	)
+
+	functions = make([]*teov20220901.Function, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeFunctions(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			} else {
+				log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+			}
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe functions failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe teo functions failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Functions) < 1 {
+			break
+		}
+
+		functions = append(functions, response.Response.Functions...)
+
+		if len(response.Response.Functions) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+func (me *TeoService) ModifyTeoFunction(ctx context.Context, request *teov20220901.ModifyFunctionRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().ModifyFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify function failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s modify teo function failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}
+
+func (me *TeoService) DeleteTeoFunction(ctx context.Context, request *teov20220901.DeleteFunctionRequest) (errRet error) {
+	logId := tccommon.GetLogId(ctx)
+
+	errRet = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().DeleteFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		} else {
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+		}
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete function failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if errRet != nil {
+		log.Printf("[CRITAL]%s delete teo function failed, reason:%+v", logId, errRet)
+	}
+
+	return
+}
