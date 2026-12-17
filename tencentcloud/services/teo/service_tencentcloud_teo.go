@@ -4194,3 +4194,54 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+func (me *TeoService) DescribeTeoZones(ctx context.Context, request *teov20220901.DescribeZonesRequest) (zones []*teov20220901.Zone, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeZonesResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	zones = make([]*teov20220901.Zone, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeZones(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe zones failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe zones failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Zones) < 1 {
+			break
+		}
+
+		zones = append(zones, response.Response.Zones...)
+
+		if len(response.Response.Zones) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
