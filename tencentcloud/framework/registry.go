@@ -69,6 +69,7 @@ var resourcesMap = map[string]func() resource.Resource{
 var dataSourcesMap = map[string]func() datasource.DataSource{
 	"tencentcloud_alb_security_policy_capabilities":       alb.NewAlbSecurityPolicyCapabilitiesDataSource,
 	"tencentcloud_alb_health_check_templates":             alb.NewAlbHealthCheckTemplatesDataSource,
+	"tencentcloud_alb_zones":                              alb.NewAlbZonesDataSource,
 	"tencentcloud_config_list_aggregate_compliance_packs": config.NewConfigListAggregateCompliancePacksDataSource,
 	"tencentcloud_monitor_ext_metric":                     monitor.NewMonitorExtMetricDataSource,
 	"tencentcloud_monitor_ext_namespace":                  monitor.NewMonitorExtNamespaceDataSource,
