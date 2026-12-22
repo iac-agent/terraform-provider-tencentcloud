@@ -4194,3 +4194,208 @@ func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov
 
 	return
 }
+
+// CreateTeoFunction creates an edge function and returns the new function ID.
+func (me *TeoService) CreateTeoFunction(ctx context.Context, request *teov20220901.CreateFunctionRequest) (functionId string, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.CreateFunctionResponse
+	)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().CreateFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("create teo function failed, Response is nil."))
+		}
+
+		response = result
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s create teo function failed, reason:%+v", logId, err)
+		return
+	}
+
+	if response.Response.FunctionId == nil {
+		err = fmt.Errorf("api %s returns empty function id", request.GetAction())
+		return
+	}
+
+	functionId = *response.Response.FunctionId
+	return
+}
+
+// DescribeTeoFunctions returns the full list of edge functions matching the
+// request, paging through the whole result set.
+func (me *TeoService) DescribeTeoFunctions(ctx context.Context, request *teov20220901.DescribeFunctionsRequest) (functions []*teov20220901.Function, err error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeFunctionsResponse
+		offset   = int64(0)
+		limit    = int64(200)
+	)
+
+	functions = make([]*teov20220901.Function, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet := resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeFunctions(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe teo functions failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe teo functions failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.Functions) < 1 {
+			break
+		}
+
+		functions = append(functions, response.Response.Functions...)
+
+		if len(response.Response.Functions) < int(limit) {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
+// ModifyTeoFunction modifies an existing edge function. The deployment is
+// asynchronous, so callers wait for the new content with WaitTeoFunctionReady.
+func (me *TeoService) ModifyTeoFunction(ctx context.Context, request *teov20220901.ModifyFunctionRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().ModifyFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("modify teo function failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s modify teo function failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// DeleteTeoFunction deletes an edge function.
+func (me *TeoService) DeleteTeoFunction(ctx context.Context, request *teov20220901.DeleteFunctionRequest) (err error) {
+	logId := tccommon.GetLogId(ctx)
+
+	err = resource.Retry(tccommon.WriteRetryTimeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		result, e := me.client.UseTeoV20220901Client().DeleteFunction(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+		if result == nil || result.Response == nil {
+			return resource.NonRetryableError(fmt.Errorf("delete teo function failed, Response is nil."))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s delete teo function failed, reason:%+v", logId, err)
+	}
+
+	return
+}
+
+// WaitTeoFunctionReady waits until the asynchronous function deployment
+// completes.
+//
+// The polling interface (DescribeFunctions) takes the resource id rather than a
+// task id, so the terminal state is observed on the resource itself: the
+// function must be readable and, when expectedContent is not nil, must report
+// the content that was just submitted. Once the function is readable its
+// default domain is assigned (the same readiness signal the SDKv2
+// tencentcloud_teo_function resource polls for).
+func (me *TeoService) WaitTeoFunctionReady(ctx context.Context, zoneId, functionId string, expectedContent *string, timeout time.Duration) (err error) {
+	var (
+		logId   = tccommon.GetLogId(ctx)
+		request = teov20220901.NewDescribeFunctionsRequest()
+	)
+
+	request.ZoneId = &zoneId
+	request.FunctionIds = []*string{&functionId}
+
+	err = resource.Retry(timeout, func() *resource.RetryError {
+		ratelimit.Check(request.GetAction())
+		response, e := me.client.UseTeoV20220901Client().DescribeFunctions(request)
+		if e != nil {
+			return tccommon.RetryError(e)
+		}
+
+		if response == nil || response.Response == nil || len(response.Response.Functions) < 1 {
+			return resource.RetryableError(fmt.Errorf("function %s is not readable yet", functionId))
+		}
+
+		var current *teov20220901.Function
+		for _, function := range response.Response.Functions {
+			if function.FunctionId != nil && *function.FunctionId == functionId {
+				current = function
+				break
+			}
+		}
+
+		if current == nil {
+			return resource.RetryableError(fmt.Errorf("function %s is not readable yet", functionId))
+		}
+
+		if expectedContent != nil && (current.Content == nil || *current.Content != *expectedContent) {
+			return resource.RetryableError(fmt.Errorf("function %s is still deploying", functionId))
+		}
+
+		if current.Domain == nil || *current.Domain == "" {
+			return resource.RetryableError(fmt.Errorf("function %s is still deploying", functionId))
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("[CRITAL]%s api[%s] fail, function[%s], reason[%s]\n", logId, request.GetAction(), functionId, err.Error())
+	}
+
+	return
+}
