@@ -4144,6 +4144,57 @@ func (me *TeoService) DescribeTeoRealtimeLogDeliveryTasks(ctx context.Context, r
 	return
 }
 
+func (me *TeoService) DescribeTeoLogStores(ctx context.Context, request *teov20220901.DescribeLogStoresRequest) (logStores []*teov20220901.LogStore, errRet error) {
+	var (
+		logId    = tccommon.GetLogId(ctx)
+		response *teov20220901.DescribeLogStoresResponse
+		offset   = int64(0)
+		limit    = int64(100)
+	)
+
+	logStores = make([]*teov20220901.LogStore, 0)
+
+	for {
+		request.Offset = &offset
+		request.Limit = &limit
+		errRet = resource.Retry(tccommon.ReadRetryTimeout, func() *resource.RetryError {
+			ratelimit.Check(request.GetAction())
+			result, e := me.client.UseTeoV20220901Client().DescribeLogStores(request)
+			if e != nil {
+				return tccommon.RetryError(e)
+			}
+
+			log.Printf("[DEBUG]%s api[%s] success, request body [%s], response body [%s]\n", logId, request.GetAction(), request.ToJsonString(), result.ToJsonString())
+
+			if result == nil || result.Response == nil {
+				return resource.NonRetryableError(fmt.Errorf("describe log stores failed, Response is nil."))
+			}
+
+			response = result
+			return nil
+		})
+
+		if errRet != nil {
+			log.Printf("[CRITAL]%s describe log stores failed, reason:%+v", logId, errRet)
+			return nil, errRet
+		}
+
+		if len(response.Response.LogStores) < 1 {
+			break
+		}
+
+		logStores = append(logStores, response.Response.LogStores...)
+
+		if int64(len(response.Response.LogStores)) < limit {
+			break
+		}
+
+		offset += limit
+	}
+
+	return
+}
+
 func (me *TeoService) DescribeTeoCustomGroups(ctx context.Context, request *teov20220901.DescribeCustomGroupsRequest) (customGroups []*teov20220901.CustomGroup, errRet error) {
 	var (
 		logId    = tccommon.GetLogId(ctx)
